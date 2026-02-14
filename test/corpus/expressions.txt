@@ -1,0 +1,690 @@
+================================================================================
+Binary expression with precedence
+================================================================================
+
+main :: () {
+    x := a + b * c;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (binary_expression
+            (identifier)
+            (binary_expression
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+Call expression
+================================================================================
+
+main :: () {
+    print("hello");
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list
+              (string_literal))))))))
+
+================================================================================
+Index expression
+================================================================================
+
+main :: () {
+    x := arr[0];
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (index_expression
+            (identifier)
+            (integer_literal)))))))
+
+================================================================================
+Dereference expression
+================================================================================
+
+main :: () {
+    x := ptr.*;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (dereference_expression
+            (identifier)))))))
+
+================================================================================
+Cast expression
+================================================================================
+
+main :: () {
+    y := cast(float) x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (cast_expression
+            (identifier)
+            (identifier)))))))
+
+================================================================================
+Autocast expression
+================================================================================
+
+main :: () {
+    y := xx x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (autocast_expression
+            (identifier)))))))
+
+================================================================================
+Range expression
+================================================================================
+
+main :: () {
+    r := 0..10;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (range_expression
+            (integer_literal)
+            (integer_literal)))))))
+
+================================================================================
+Unary dot expression
+================================================================================
+
+main :: () {
+    x := .NORTH;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (unary_dot_expression
+            (identifier)))))))
+
+================================================================================
+Spread expression
+================================================================================
+
+main :: () {
+    f(..args);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list
+              (spread_expression
+                (identifier)))))))))
+
+================================================================================
+Lambda single parameter
+================================================================================
+
+main :: () {
+    f := x => x * x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (lambda_expression
+            (identifier)
+            (binary_expression
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+Lambda multi parameter
+================================================================================
+
+main :: () {
+    f := (a, b) => a + b;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (lambda_expression
+            (identifier)
+            (identifier)
+            (binary_expression
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+Named argument
+================================================================================
+
+main :: () {
+    f(count = 5);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list
+              (named_argument
+                (identifier)
+                (integer_literal)))))))))
+
+================================================================================
+Comma-comma arguments
+================================================================================
+
+main :: () {
+    f(x,, allocator = temp);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (named_argument
+                (identifier)
+                (identifier)))))))))
+
+================================================================================
+Struct literal
+================================================================================
+
+main :: () {
+    v := Vector3.{x = 1, y = 2, z = 3};
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (struct_literal
+            (identifier)
+            (field_initializer
+              (identifier)
+              (integer_literal))
+            (field_initializer
+              (identifier)
+              (integer_literal))
+            (field_initializer
+              (identifier)
+              (integer_literal))))))))
+
+================================================================================
+Array literal
+================================================================================
+
+main :: () {
+    a := .[1, 2, 3];
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (array_literal
+            (integer_literal)
+            (integer_literal)
+            (integer_literal)))))))
+
+================================================================================
+Char expression
+================================================================================
+
+main :: () {
+    c := #char "x";
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (char_expression
+            (string_literal)))))))
+
+================================================================================
+Caller location
+================================================================================
+
+main :: () {
+    loc := #caller_location;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (compile_time_constant))))))
+
+================================================================================
+Ifx expression
+================================================================================
+
+main :: () {
+    x := ifx cond then a else b;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (ifx_expression
+            (identifier)
+            (identifier)
+            (identifier)))))))
+
+================================================================================
+Inline call
+================================================================================
+
+main :: () {
+    result := inline add(1, 2);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (inline_expression
+            (call_expression
+              (identifier)
+              (argument_list
+                (integer_literal)
+                (integer_literal)))))))))
+
+================================================================================
+Type of expression
+================================================================================
+
+main :: () {
+    T := type_of(x);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (intrinsic_call
+            (identifier)))))))
+
+================================================================================
+Bake expression
+================================================================================
+
+main :: () {
+    f := #bake_arguments my_func(x = 5);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (bake_expression
+            (identifier)
+            (identifier)
+            (integer_literal)))))))
+
+================================================================================
+Type-inferred struct literal
+================================================================================
+
+main :: () { x := .{a = 1, b = 2}; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (struct_literal
+            (field_initializer
+              (identifier)
+              (integer_literal))
+            (field_initializer
+              (identifier)
+              (integer_literal))))))))
+
+================================================================================
+Positional struct literal
+================================================================================
+
+main :: () { x := Vec3.{1.0, 2.0, 3.0}; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (struct_literal
+            (identifier)
+            (float_literal)
+            (float_literal)
+            (float_literal)))))))
+
+================================================================================
+Typed array literal
+================================================================================
+
+main :: () { x := int.[1, 2, 3]; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (array_literal
+            (identifier)
+            (integer_literal)
+            (integer_literal)
+            (integer_literal)))))))
+
+================================================================================
+Indexed field initializer
+================================================================================
+
+main :: () { x := Thing.{data[0] = 1, data[1] = 2}; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (struct_literal
+            (identifier)
+            (field_initializer
+              (identifier)
+              (integer_literal)
+              (integer_literal))
+            (field_initializer
+              (identifier)
+              (integer_literal)
+              (integer_literal))))))))
+
+================================================================================
+Size_of expression
+================================================================================
+
+main :: () { x := size_of(int); }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (intrinsic_call
+            (identifier)))))))
+
+================================================================================
+Type_info expression
+================================================================================
+
+main :: () { x := type_info(int); }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (intrinsic_call
+            (identifier)))))))
+
+================================================================================
+Is_constant expression
+================================================================================
+
+main :: () { x := is_constant(42); }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (intrinsic_call
+            (integer_literal)))))))
+
+================================================================================
+Initializer_of expression
+================================================================================
+
+main :: () { x := initializer_of(Thing); }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (intrinsic_call
+            (identifier)))))))
+
+================================================================================
+Unary bitwise complement
+================================================================================
+
+main :: () { x := ~mask; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (unary_expression
+            (identifier)))))))
+
+================================================================================
+Unary address-of pointer
+================================================================================
+
+main :: () { ptr := *x; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (pointer_type
+            (identifier)))))))

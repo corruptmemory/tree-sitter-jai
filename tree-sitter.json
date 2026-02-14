@@ -1,0 +1,43 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "jai",
+      "camelcase": "Jai",
+      "title": "Jai",
+      "scope": "source.jai",
+      "file-types": [
+        "jai"
+      ],
+      "injection-regex": "^jai$",
+      "class-name": "TreeSitterJai",
+      "highlights": "queries/highlights.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "Tree-sitter definition for the Jai programming language",
+    "authors": [
+      {
+        "name": "Jim Powers",
+        "email": "jim@casapowers.com",
+        "url": ""
+      }
+    ],
+    "links": {
+      "repository": "https://github.com/corruptmemory/tree-sitter-jai",
+      "funding": ""
+    }
+  },
+  "bindings": {
+    "c": true,
+    "go": true,
+    "java": true,
+    "node": true,
+    "python": true,
+    "rust": true,
+    "swift": true,
+    "zig": true
+  }
+}

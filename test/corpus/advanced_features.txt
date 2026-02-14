@@ -1,0 +1,1187 @@
+================================================================================
+For expansion procedure (custom iterator protocol)
+================================================================================
+
+main :: () {
+    for_expansion :: (body: Code, data: *MyContainer) #expand {
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (procedure_definition
+            (parameter_list
+              (parameter
+                (identifier)
+                (identifier))
+              (parameter
+                (identifier)
+                (pointer_type
+                  (identifier))))
+            (procedure_modifier)
+            (block)))))))
+
+================================================================================
+Insert with break parameter
+================================================================================
+
+main :: () {
+    #insert(break=break label) body;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (expression_statement
+          (insert_expression
+            (insert_params
+              (identifier))
+            (identifier)))))))
+
+================================================================================
+Insert with remove parameter
+================================================================================
+
+main :: () {
+    #insert(remove=remove it) body;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (expression_statement
+          (insert_expression
+            (insert_params
+              (identifier))
+            (identifier)))))))
+
+================================================================================
+Insert with combined break and remove parameters
+================================================================================
+
+main :: () {
+    #insert(break=break label, remove=remove it) body;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (expression_statement
+          (insert_expression
+            (insert_params
+              (identifier)
+              (identifier))
+            (identifier)))))))
+
+================================================================================
+Insert directive arrow form
+================================================================================
+
+main :: () {
+    #insert -> string {
+        return "x: int;";
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (insert_directive
+          (identifier)
+          (block
+            (return_statement
+              (string_literal))))))))
+
+================================================================================
+Bake arguments
+================================================================================
+
+main :: () {
+    f := #bake_arguments my_func(x = 5);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (bake_expression
+            (identifier)
+            (identifier)
+            (integer_literal)))))))
+
+================================================================================
+Bake constants
+================================================================================
+
+main :: () {
+    f := #bake_constants my_func(T = float);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (bake_expression
+            (identifier)
+            (identifier)
+            (identifier)))))))
+
+================================================================================
+Code literal block form
+================================================================================
+
+main :: () {
+    c := #code {
+        x := 1;
+    };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (code_expression
+            (block
+              (declaration
+                (identifier)
+                (integer_literal)))))))))
+
+================================================================================
+Code literal expression form
+================================================================================
+
+main :: () {
+    c := #code x + 1;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (code_expression
+            (binary_expression
+              (identifier)
+              (integer_literal))))))))
+
+================================================================================
+Code typed modifier
+================================================================================
+
+main :: () {
+    c := #code,typed x + 1;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (code_expression
+            (identifier)
+            (binary_expression
+              (identifier)
+              (integer_literal))))))))
+
+================================================================================
+Run stallable modifier
+================================================================================
+
+#run,stallable main();
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (expression_statement
+    (run_expression
+      (identifier)
+      (call_expression
+        (identifier)
+        (argument_list)))))
+
+================================================================================
+Operator overloading plus
+================================================================================
+
+operator + :: (a: Vec2, b: Vec2) -> Vec2 {
+    return Vec2.{a.x + b.x, a.y + b.y};
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (operator_name)
+    (procedure_definition
+      (parameter_list
+        (parameter
+          (identifier)
+          (identifier))
+        (parameter
+          (identifier)
+          (identifier)))
+      (return_type
+        (identifier))
+      (block
+        (return_statement
+          (struct_literal
+            (identifier)
+            (binary_expression
+              (scoped_identifier
+                (identifier)
+                (identifier))
+              (scoped_identifier
+                (identifier)
+                (identifier)))
+            (binary_expression
+              (scoped_identifier
+                (identifier)
+                (identifier))
+              (scoped_identifier
+                (identifier)
+                (identifier)))))))))
+
+================================================================================
+Operator overloading index
+================================================================================
+
+operator [] :: (a: MyArray, index: int) -> int {
+    return a.data[index];
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (operator_name)
+    (procedure_definition
+      (parameter_list
+        (parameter
+          (identifier)
+          (identifier))
+        (parameter
+          (identifier)
+          (identifier)))
+      (return_type
+        (identifier))
+      (block
+        (return_statement
+          (index_expression
+            (scoped_identifier
+              (identifier)
+              (identifier))
+            (identifier)))))))
+
+================================================================================
+Operator overloading index assign
+================================================================================
+
+operator []= :: (a: *MyArray, index: int, val: int) {
+    a.data[index] = val;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (operator_name)
+    (procedure_definition
+      (parameter_list
+        (parameter
+          (identifier)
+          (pointer_type
+            (identifier)))
+        (parameter
+          (identifier)
+          (identifier))
+        (parameter
+          (identifier)
+          (identifier)))
+      (block
+        (assignment_statement
+          (index_expression
+            (scoped_identifier
+              (identifier)
+              (identifier))
+            (identifier))
+          (identifier))))))
+
+================================================================================
+Operator overloading pointer index
+================================================================================
+
+operator *[] :: (a: MyArray, index: int) -> *int {
+    return *a.data[index];
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (operator_name)
+    (procedure_definition
+      (parameter_list
+        (parameter
+          (identifier)
+          (identifier))
+        (parameter
+          (identifier)
+          (identifier)))
+      (return_type
+        (pointer_type
+          (identifier)))
+      (block
+        (return_statement
+          (index_expression
+            (pointer_type
+              (scoped_identifier
+                (identifier)
+                (identifier)))
+            (identifier)))))))
+
+================================================================================
+Symmetric modifier on procedure
+================================================================================
+
+add :: (a: Vec2, b: Vec2) -> Vec2 #symmetric {
+    return Vec2.{a.x + b.x, a.y + b.y};
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list
+        (parameter
+          (identifier)
+          (identifier))
+        (parameter
+          (identifier)
+          (identifier)))
+      (return_type
+        (identifier))
+      (procedure_modifier)
+      (block
+        (return_statement
+          (struct_literal
+            (identifier)
+            (binary_expression
+              (scoped_identifier
+                (identifier)
+                (identifier))
+              (scoped_identifier
+                (identifier)
+                (identifier)))
+            (binary_expression
+              (scoped_identifier
+                (identifier)
+                (identifier))
+              (scoped_identifier
+                (identifier)
+                (identifier)))))))))
+
+================================================================================
+Lambda single param expression
+================================================================================
+
+main :: () {
+    f := x => x * x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (lambda_expression
+            (identifier)
+            (binary_expression
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+Lambda multi param expression
+================================================================================
+
+main :: () {
+    f := (a, b) => a + b;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (lambda_expression
+            (identifier)
+            (identifier)
+            (binary_expression
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+Lambda param with block body
+================================================================================
+
+main :: () {
+    f := x => {
+        return x * x;
+    };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (lambda_expression
+            (identifier)
+            (block
+              (return_statement
+                (binary_expression
+                  (identifier)
+                  (identifier))))))))))
+
+================================================================================
+Full procedure literal as expression
+================================================================================
+
+main :: () {
+    f := (x: int) -> int { return x; };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (procedure_definition
+            (parameter_list
+              (parameter
+                (identifier)
+                (identifier)))
+            (return_type
+              (identifier))
+            (block
+              (return_statement
+                (identifier)))))))))
+
+================================================================================
+Inline call expression
+================================================================================
+
+main :: () {
+    result := inline add(1, 2);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (inline_expression
+            (call_expression
+              (identifier)
+              (argument_list
+                (integer_literal)
+                (integer_literal)))))))))
+
+================================================================================
+No inline call expression
+================================================================================
+
+main :: () {
+    result := no_inline add(1, 2);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (inline_expression
+            (call_expression
+              (identifier)
+              (argument_list
+                (integer_literal)
+                (integer_literal)))))))))
+
+================================================================================
+Cast with no_check modifier
+================================================================================
+
+main :: () {
+    y := cast,no_check(float) x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (cast_expression
+            (identifier)
+            (identifier)))))))
+
+================================================================================
+Cast with trunc modifier
+================================================================================
+
+main :: () {
+    y := cast,trunc(u8) x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (cast_expression
+            (identifier)
+            (identifier)))))))
+
+================================================================================
+Cast with force modifier
+================================================================================
+
+main :: () {
+    y := cast,force(*void) ptr;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (cast_expression
+            (pointer_type
+              (identifier))
+            (identifier)))))))
+
+================================================================================
+Autocast xx and xx no_check
+================================================================================
+
+main :: () {
+    y := xx x;
+    z := xx,no_check x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (autocast_expression
+            (identifier)))
+        (declaration
+          (identifier)
+          (autocast_expression
+            (identifier)))))))
+
+================================================================================
+Named return values in procedure
+================================================================================
+
+f :: () -> result: int, ok: bool {
+    return result = 42, ok = true;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (return_type
+        (identifier)
+        (identifier)
+        (identifier)
+        (identifier))
+      (block
+        (return_statement
+          (return_value_list
+            (named_argument
+              (identifier)
+              (integer_literal))
+            (named_argument
+              (identifier)
+              (boolean_literal))))))))
+
+================================================================================
+Mixed named and unnamed returns
+================================================================================
+
+f :: () -> string, success: bool {
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (return_type
+        (identifier)
+        (identifier)
+        (identifier))
+      (block))))
+
+================================================================================
+Return with walrus shorthand
+================================================================================
+
+f :: () -> result := 0, ok := true {
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (return_type
+        (identifier)
+        (integer_literal)
+        (identifier)
+        (boolean_literal))
+      (block))))
+
+================================================================================
+Backtick identifier
+================================================================================
+
+main :: () {
+    for `it, `it_index: array {
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (backtick_identifier
+            (identifier))
+          (backtick_identifier
+            (identifier))
+          (identifier)
+          (block))))))
+
+================================================================================
+Static if in struct body
+================================================================================
+
+MyStruct :: struct {
+    #if OS == .WINDOWS {
+        handle: HANDLE;
+    } else {
+        fd: s32;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (static_if
+          (binary_expression
+            (identifier)
+            (unary_dot_expression
+              (identifier)))
+          (block
+            (declaration
+              (identifier)
+              (identifier)))
+          (block
+            (declaration
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+Insert directive in struct body
+================================================================================
+
+MyStruct :: struct {
+    x: int;
+    #insert -> string {
+        return "y: int;";
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))
+        (insert_directive
+          (identifier)
+          (block
+            (return_statement
+              (string_literal))))))))
+
+================================================================================
+For loop with conditional modifiers comma separated
+================================================================================
+
+main :: () {
+    for *=cast(bool)(flags & .PTR), <=cast(bool)(flags & .REV)  array {
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (cast_expression
+            (identifier)
+            (parenthesized_expression
+              (binary_expression
+                (identifier)
+                (unary_dot_expression
+                  (identifier)))))
+          (cast_expression
+            (identifier)
+            (parenthesized_expression
+              (binary_expression
+                (identifier)
+                (unary_dot_expression
+                  (identifier)))))
+          (identifier)
+          (block))))))
+
+================================================================================
+Polymorphic type constraint
+================================================================================
+
+identity :: (x: $T/BaseType) -> T {
+    return x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list
+        (parameter
+          (identifier)
+          (polymorphic_type
+            (identifier)
+            (identifier))))
+      (return_type
+        (identifier))
+      (block
+        (return_statement
+          (identifier))))))
+
+================================================================================
+Polymorphic type with interface constraint
+================================================================================
+
+f :: (x: $T/interface Printable) -> T {
+    return x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list
+        (parameter
+          (identifier)
+          (polymorphic_type
+            (identifier)
+            (identifier))))
+      (return_type
+        (identifier))
+      (block
+        (return_statement
+          (identifier))))))
+
+================================================================================
+Anonymous struct as field type
+:skip
+================================================================================
+
+MyStruct :: struct {
+    x: struct { a: int; b: int; };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file)
+
+================================================================================
+Inline enum as struct field type
+:skip
+================================================================================
+
+MyStruct :: struct {
+    dir: enum { NORTH; SOUTH; };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file)
+
+================================================================================
+Operator name in scoped identifier
+:skip
+================================================================================
+
+main :: () {
+    x := MyModule.operator+;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file)
+
+================================================================================
+Backslash in identifier
+:skip
+================================================================================
+
+main :: () {
+    x := Module.sub\module.func();
+}
+
+--------------------------------------------------------------------------------
+
+(source_file)
+
+================================================================================
+Align on struct field
+================================================================================
+
+MyStruct :: struct {
+    #align 16
+    x: float;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (align_directive
+          (integer_literal))
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Trailing comma in argument list
+================================================================================
+
+main :: () {
+    f(a, b, c,);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (expression_statement
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (identifier)
+              (identifier))))))))
+
+================================================================================
+Polymorphic array type constraint
+:skip
+================================================================================
+
+f :: (x: $T/.[int, float]) {
+}
+
+--------------------------------------------------------------------------------
+
+(source_file)
+
+================================================================================
+Code literal declaration form
+================================================================================
+
+main :: () {
+    c := #code decl: int = 5;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (code_expression
+            (declaration
+              (identifier)
+              (identifier)
+              (integer_literal))))))))
+
+================================================================================
+For expansion custom iterator invocation
+================================================================================
+
+main :: () {
+    for :custom container {
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (identifier)
+          (identifier)
+          (block))))))
+
+================================================================================
+Insert with break no label
+================================================================================
+
+main :: () {
+    #insert(break=break) body;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (expression_statement
+          (insert_expression
+            (insert_params)
+            (identifier)))))))
+
+================================================================================
+Insert with continue parameter
+================================================================================
+
+main :: () {
+    #insert(continue=continue) body;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (expression_statement
+          (insert_expression
+            (insert_params)
+            (identifier)))))))
+
+================================================================================
+For loop conditional reverse only
+================================================================================
+
+main :: () {
+    for <=cast(bool)(flags & .REV) array {
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (cast_expression
+            (identifier)
+            (parenthesized_expression
+              (binary_expression
+                (identifier)
+                (unary_dot_expression
+                  (identifier)))))
+          (identifier)
+          (block))))))
+
+================================================================================
+Insert with block value in remove parameter
+================================================================================
+
+main :: () {
+    #insert(remove={remove_fn(arr); count -= 1;}) body;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (expression_statement
+          (insert_expression
+            (insert_params
+              (block
+                (expression_statement
+                  (call_expression
+                    (identifier)
+                    (argument_list
+                      (identifier))))
+                (assignment_statement
+                  (identifier)
+                  (integer_literal))))
+            (identifier)))))))

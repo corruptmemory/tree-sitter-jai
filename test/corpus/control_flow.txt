@@ -1,0 +1,766 @@
+================================================================================
+If with block body
+================================================================================
+
+main :: () {
+    if x > 0 {
+        print("yes");
+    } else {
+        print("no");
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (if_statement
+          (binary_expression
+            (identifier)
+            (integer_literal))
+          (block
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list
+                  (string_literal)))))
+          (block
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list
+                  (string_literal))))))))))
+
+================================================================================
+If with bare body using then
+================================================================================
+
+main :: () {
+    if x > 0 then print("yes");
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (if_statement
+          (binary_expression
+            (identifier)
+            (integer_literal))
+          (expression_statement
+            (call_expression
+              (identifier)
+              (argument_list
+                (string_literal)))))))))
+
+================================================================================
+If case (switch)
+================================================================================
+
+main :: () {
+    if x == {
+        case 1;
+            print("one");
+        case 2;
+            print("two");
+        case;
+            print("other");
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (if_case_statement
+          (identifier)
+          (case_clause
+            (integer_literal)
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list
+                  (string_literal)))))
+          (case_clause
+            (integer_literal)
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list
+                  (string_literal)))))
+          (case_clause
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list
+                  (string_literal))))))))))
+
+================================================================================
+For loop with block
+================================================================================
+
+main :: () {
+    for array {
+        print(it);
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (identifier)
+          (block
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list
+                  (identifier))))))))))
+
+================================================================================
+For loop with named iterator
+================================================================================
+
+main :: () {
+    for value, index: array {
+        print(value);
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (identifier)
+          (identifier)
+          (identifier)
+          (block
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list
+                  (identifier))))))))))
+
+================================================================================
+For loop with range
+================================================================================
+
+main :: () {
+    for 0..10 {
+        print(it);
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (range_expression
+            (integer_literal)
+            (integer_literal))
+          (block
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list
+                  (identifier))))))))))
+
+================================================================================
+For loop reverse
+================================================================================
+
+main :: () {
+    for < array {
+        print(it);
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (identifier)
+          (block
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list
+                  (identifier))))))))))
+
+================================================================================
+For loop bare body
+================================================================================
+
+main :: () {
+    for array  print(it);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (identifier)
+          (expression_statement
+            (call_expression
+              (identifier)
+              (argument_list
+                (identifier)))))))))
+
+================================================================================
+While loop
+================================================================================
+
+main :: () {
+    while x > 0 {
+        x -= 1;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (while_statement
+          (binary_expression
+            (identifier)
+            (integer_literal))
+          (block
+            (assignment_statement
+              (identifier)
+              (integer_literal))))))))
+
+================================================================================
+Defer statement
+================================================================================
+
+main :: () {
+    defer free(ptr);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (defer_statement
+          (expression_statement
+            (call_expression
+              (identifier)
+              (argument_list
+                (identifier)))))))))
+
+================================================================================
+Return with value
+================================================================================
+
+main :: () -> int {
+    return 42;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (return_type
+        (identifier))
+      (block
+        (return_statement
+          (integer_literal))))))
+
+================================================================================
+Break and continue
+================================================================================
+
+main :: () {
+    for array {
+        if it == 0 then break;
+        continue;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (identifier)
+          (block
+            (if_statement
+              (binary_expression
+                (identifier)
+                (integer_literal))
+              (break_statement))
+            (continue_statement)))))))
+
+================================================================================
+Remove during iteration
+================================================================================
+
+main :: () {
+    for array {
+        remove it;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (identifier)
+          (block
+            (remove_statement
+              (identifier))))))))
+
+================================================================================
+Push context
+================================================================================
+
+main :: () {
+    new_ctx := context;
+    push_context new_ctx {
+        print("hello");
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (identifier))
+        (push_context_statement
+          (identifier)
+          (block
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list
+                  (string_literal))))))))))
+
+================================================================================
+For with named iterator (for-expansion)
+================================================================================
+
+main :: () {
+    for :custom container {
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (identifier)
+          (identifier)
+          (block))))))
+
+================================================================================
+For by pointer
+================================================================================
+
+main :: () {
+    for * array {
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (pointer_type
+            (identifier))
+          (block))))))
+
+================================================================================
+While with named variable
+================================================================================
+
+main :: () {
+    while ch := get_char() {
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (while_statement
+          (identifier)
+          (call_expression
+            (identifier)
+            (argument_list))
+          (block))))))
+
+================================================================================
+If bare body without then
+================================================================================
+
+main :: () {
+    if x > 0  print("yes");
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (if_statement
+          (binary_expression
+            (identifier)
+            (integer_literal))
+          (expression_statement
+            (call_expression
+              (identifier)
+              (argument_list
+                (string_literal)))))))))
+
+================================================================================
+For range with arithmetic
+================================================================================
+
+main :: () {
+    for 0..N-1 {
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (range_expression
+            (integer_literal)
+            (binary_expression
+              (identifier)
+              (integer_literal)))
+          (block))))))
+
+================================================================================
+If case with through directive
+================================================================================
+
+main :: () {
+    if x == {
+        case 1;
+            do_a();
+            #through;
+        case 2;
+            do_b();
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (if_case_statement
+          (identifier)
+          (case_clause
+            (integer_literal)
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list)))
+            (through_directive))
+          (case_clause
+            (integer_literal)
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list)))))))))
+
+================================================================================
+If case with complete directive
+================================================================================
+
+main :: () {
+    if #complete x == {
+        case .A;
+            do_a();
+        case .B;
+            do_b();
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (if_case_statement
+          (identifier)
+          (case_clause
+            (unary_dot_expression
+              (identifier))
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list))))
+          (case_clause
+            (unary_dot_expression
+              (identifier))
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list)))))))))
+
+================================================================================
+Break with label
+================================================================================
+
+main :: () {
+    for array {
+        break outer;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (identifier)
+          (block
+            (break_statement
+              (identifier))))))))
+
+================================================================================
+Continue with label
+================================================================================
+
+main :: () {
+    for array {
+        continue outer;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (for_statement
+          (identifier)
+          (block
+            (continue_statement
+              (identifier))))))))
+
+================================================================================
+Defer with block
+================================================================================
+
+main :: () {
+    defer {
+        cleanup();
+        free(ptr);
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (defer_statement
+          (block
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list)))
+            (expression_statement
+              (call_expression
+                (identifier)
+                (argument_list
+                  (identifier))))))))))
+
+================================================================================
+Backtick break from expand macro
+================================================================================
+
+macro :: () #expand {
+    `break;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (procedure_modifier)
+      (block
+        (break_statement)))))
+
+================================================================================
+Backtick remove from expand macro
+================================================================================
+
+macro :: () #expand {
+    `remove it;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (procedure_modifier)
+      (block
+        (remove_statement
+          (identifier))))))
+
+================================================================================
+Ifx with block bodies
+================================================================================
+
+main :: () {
+    x := ifx cond then { compute(); } else { other(); };
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (ifx_expression
+            (identifier)
+            (block
+              (expression_statement
+                (call_expression
+                  (identifier)
+                  (argument_list))))
+            (block
+              (expression_statement
+                (call_expression
+                  (identifier)
+                  (argument_list))))))))))
+
+================================================================================
+Compile time ifx
+================================================================================
+
+main :: () {
+    x := #ifx IS_DEBUG then a else b;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (ifx_expression
+            (identifier)
+            (identifier)
+            (identifier)))))))

@@ -1,0 +1,654 @@
+================================================================================
+Basic import
+================================================================================
+
+#import "Basic";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (import_directive
+    path: (string_literal)))
+
+================================================================================
+Import with using modifier
+================================================================================
+
+using #import "Basic";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (import_directive
+    (using_modifier)
+    path: (string_literal)))
+
+================================================================================
+Import file variant
+================================================================================
+
+#import,file "utils.jai";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (import_directive
+    path: (string_literal)))
+
+================================================================================
+Import dir variant
+================================================================================
+
+#import,dir "my_module";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (import_directive
+    path: (string_literal)))
+
+================================================================================
+Import string variant
+================================================================================
+
+#import,string "inline_code";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (import_directive
+    path: (string_literal)))
+
+================================================================================
+Named import expression
+================================================================================
+
+Basic :: #import "Basic";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    names: (identifier)
+    value: (import_expression
+      path: (string_literal))))
+
+================================================================================
+Named import with using modifier
+================================================================================
+
+using Basic :: #import "Basic";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (using_modifier)
+    names: (identifier)
+    value: (import_expression
+      path: (string_literal))))
+
+================================================================================
+Named import file variant
+================================================================================
+
+Utils :: #import,file "utils.jai";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    names: (identifier)
+    value: (import_expression
+      path: (string_literal))))
+
+================================================================================
+Named import dir variant
+================================================================================
+
+Mod :: #import,dir "my_module";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    names: (identifier)
+    value: (import_expression
+      path: (string_literal))))
+
+================================================================================
+Named import string variant
+================================================================================
+
+Str :: #import,string "inline_code";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    names: (identifier)
+    value: (import_expression
+      path: (string_literal))))
+
+================================================================================
+Named import with module parameters
+================================================================================
+
+Hash :: #import "Hash_Table"(INITIAL_SIZE = 256);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    names: (identifier)
+    value: (import_expression
+      path: (string_literal)
+      module_params: (directive_params
+        name: (identifier)
+        value: (integer_literal)))))
+
+================================================================================
+Named import with boolean module parameter
+================================================================================
+
+Basic :: #import "Basic"(VERBOSE=true);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    names: (identifier)
+    value: (import_expression
+      path: (string_literal)
+      module_params: (directive_params
+        name: (identifier)
+        value: (boolean_literal)))))
+
+================================================================================
+Standalone import with module parameters
+================================================================================
+
+#import "Hash_Table"(INITIAL_SIZE = 256);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (import_directive
+    path: (string_literal)
+    module_params: (directive_params
+      name: (identifier)
+      value: (integer_literal))))
+
+================================================================================
+Named import with both module and program parameters
+================================================================================
+
+Basic :: #import "Basic"()(MEMORY_DEBUGGER=true);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    names: (identifier)
+    value: (import_expression
+      path: (string_literal)
+      module_params: (directive_params)
+      program_params: (directive_params
+        name: (identifier)
+        value: (boolean_literal)))))
+
+================================================================================
+Load directive
+================================================================================
+
+#load "utils.jai";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (load_directive
+    path: (string_literal)))
+
+================================================================================
+Scope file directive
+================================================================================
+
+#scope_file
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (scope_directive))
+
+================================================================================
+Scope module directive
+================================================================================
+
+#scope_module
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (scope_directive))
+
+================================================================================
+Scope export directive
+================================================================================
+
+#scope_export
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (scope_directive))
+
+================================================================================
+Scope export followed by declarations
+================================================================================
+
+#scope_export
+
+my_api :: () {
+    return;
+}
+
+#scope_file
+
+helper :: () {
+    return;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (scope_directive)
+  (declaration
+    names: (identifier)
+    value: (procedure_definition
+      parameters: (parameter_list)
+      body: (block
+        (return_statement))))
+  (scope_directive)
+  (declaration
+    names: (identifier)
+    value: (procedure_definition
+      parameters: (parameter_list)
+      body: (block
+        (return_statement)))))
+
+================================================================================
+Module parameters with bare identifiers
+================================================================================
+
+#module_parameters(VERBOSE, DEBUG);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (module_parameters_directive
+    module_params: (module_param_list
+      (identifier)
+      (identifier))))
+
+================================================================================
+Module parameters with walrus defaults
+================================================================================
+
+#module_parameters(VERBOSE := false, DEBUG := false);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (module_parameters_directive
+    module_params: (module_param_list
+      name: (identifier)
+      default: (boolean_literal)
+      name: (identifier)
+      default: (boolean_literal))))
+
+================================================================================
+Module parameters with typed defaults
+================================================================================
+
+#module_parameters(LOG_LEVEL : s32 = 0);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (module_parameters_directive
+    module_params: (module_param_list
+      name: (identifier)
+      type: (identifier)
+      default: (integer_literal))))
+
+================================================================================
+Module parameters with typed bool default
+================================================================================
+
+#module_parameters(VERBOSE : bool = false);
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (module_parameters_directive
+    module_params: (module_param_list
+      name: (identifier)
+      type: (identifier)
+      default: (boolean_literal))))
+
+================================================================================
+Module parameters with body block
+================================================================================
+
+#module_parameters(VERBOSE : bool = false) {
+    #if VERBOSE {
+        #import "Basic";
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (module_parameters_directive
+    module_params: (module_param_list
+      name: (identifier)
+      type: (identifier)
+      default: (boolean_literal))
+    (block
+      (static_if
+        condition: (identifier)
+        consequence: (block
+          (import_directive
+            path: (string_literal)))))))
+
+================================================================================
+Module parameters with two param lists (Basic-style)
+================================================================================
+
+#module_parameters () (MEMORY_DEBUGGER := false, ENABLE_ASSERT := true) {
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (module_parameters_directive
+    module_params: (module_param_list)
+    program_params: (module_param_list
+      name: (identifier)
+      default: (boolean_literal)
+      name: (identifier)
+      default: (boolean_literal))
+    (block)))
+
+================================================================================
+Module parameters with two param lists and semicolon
+================================================================================
+
+#module_parameters(VERBOSE := false)(NAME := "default");
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (module_parameters_directive
+    module_params: (module_param_list
+      name: (identifier)
+      default: (boolean_literal))
+    program_params: (module_param_list
+      name: (identifier)
+      default: (string_literal))))
+
+================================================================================
+Foreign import basic
+================================================================================
+
+#foreign_import "libfoo.a";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (foreign_import_directive
+    path: (string_literal)))
+
+================================================================================
+Foreign import system
+================================================================================
+
+#foreign_import,system "kernel32";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (foreign_import_directive
+    path: (string_literal)))
+
+================================================================================
+Foreign import header
+================================================================================
+
+#foreign_import,header "stdio.h";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (foreign_import_directive
+    path: (string_literal)))
+
+================================================================================
+Placeholder directive
+================================================================================
+
+#placeholder my_func;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (placeholder_directive
+    name: (identifier)))
+
+================================================================================
+Multiple placeholder directives
+================================================================================
+
+#placeholder my_func;
+#placeholder my_type;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (placeholder_directive
+    name: (identifier))
+  (placeholder_directive
+    name: (identifier)))
+
+================================================================================
+Program export without name
+================================================================================
+
+#program_export
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (program_export_directive))
+
+================================================================================
+Program export with name
+================================================================================
+
+#program_export "main_entry"
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (program_export_directive
+    (string_literal)))
+
+================================================================================
+Multiple imports
+================================================================================
+
+#import "Basic";
+#import "Math";
+#import "String";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (import_directive
+    path: (string_literal))
+  (import_directive
+    path: (string_literal))
+  (import_directive
+    path: (string_literal)))
+
+================================================================================
+Typical module header with imports scope and load
+================================================================================
+
+#import "Basic";
+#import "Math";
+#import "String";
+
+#scope_file
+
+#load "helpers.jai";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (import_directive
+    path: (string_literal))
+  (import_directive
+    path: (string_literal))
+  (import_directive
+    path: (string_literal))
+  (scope_directive)
+  (load_directive
+    path: (string_literal)))
+
+================================================================================
+Conditional load with static if
+================================================================================
+
+#if OS == .WINDOWS {
+    #load "win32.jai";
+} else {
+    #load "posix.jai";
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (static_if
+    condition: (binary_expression
+      left: (identifier)
+      right: (unary_dot_expression
+        name: (identifier)))
+    consequence: (block
+      (load_directive
+        path: (string_literal)))
+    alternative: (block
+      (load_directive
+        path: (string_literal)))))
+
+================================================================================
+Scope file followed by declarations
+================================================================================
+
+#scope_file
+
+my_helper :: () {
+    return;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (scope_directive)
+  (declaration
+    names: (identifier)
+    value: (procedure_definition
+      parameters: (parameter_list)
+      body: (block
+        (return_statement)))))
+
+================================================================================
+Foreign procedure declaration
+================================================================================
+
+WriteFile :: (handle: HANDLE, buf: *void, count: u32) -> BOOL #foreign kernel32;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    names: (identifier)
+    value: (procedure_definition
+      parameters: (parameter_list
+        (parameter
+          name: (identifier)
+          type: (identifier))
+        (parameter
+          name: (identifier)
+          type: (pointer_type
+            type: (identifier)))
+        (parameter
+          name: (identifier)
+          type: (identifier)))
+      return_type: (return_type
+        (identifier))
+      library: (identifier))))
+
+================================================================================
+Foreign procedure with no return type
+================================================================================
+
+exit :: (code: s32) #foreign crt;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    names: (identifier)
+    value: (procedure_definition
+      parameters: (parameter_list
+        (parameter
+          name: (identifier)
+          type: (identifier)))
+      library: (identifier))))
+
+================================================================================
+Multiple named imports
+================================================================================
+
+Basic :: #import "Basic";
+Hash :: #import "Hash_Table";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    names: (identifier)
+    value: (import_expression
+      path: (string_literal)))
+  (declaration
+    names: (identifier)
+    value: (import_expression
+      path: (string_literal))))
+
+================================================================================
+Import inside static if
+================================================================================
+
+#if DEBUG {
+    #import "Debug_Module";
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (static_if
+    condition: (identifier)
+    consequence: (block
+      (import_directive
+        path: (string_literal)))))

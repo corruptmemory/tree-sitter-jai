@@ -1,0 +1,404 @@
+================================================================================
+Simple struct
+================================================================================
+
+Vector3 :: struct {
+    x: float;
+    y: float;
+    z: float;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))
+        (struct_field
+          (identifier)
+          (identifier))
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Struct with default value
+================================================================================
+
+Thing :: struct {
+    name: string;
+    count := 0;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))
+        (struct_field
+          (identifier)
+          (integer_literal))))))
+
+================================================================================
+Struct with using
+================================================================================
+
+Player :: struct {
+    using base: Entity;
+    name: string;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (struct_field
+          (using_modifier)
+          (identifier)
+          (identifier))
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Polymorphic struct
+================================================================================
+
+Holder :: struct (T: Type) {
+    value: T;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_parameters
+        (struct_parameter
+          (identifier)
+          (identifier)))
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Union definition
+================================================================================
+
+Value :: union {
+    i: int;
+    f: float;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (union_definition
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Struct with place directive
+================================================================================
+
+Thing :: struct {
+    x: float;
+    #place x;
+    y: float;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))
+        (place_directive
+          (identifier))
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Struct with as directive
+================================================================================
+
+Player :: struct {
+    #as using base: Entity;
+    name: string;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (as_directive
+          (struct_field
+            (using_modifier)
+            (identifier)
+            (identifier)))
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Struct with modifiers
+================================================================================
+
+Packed :: struct #packed #no_padding {
+    a: u8;
+    b: u32;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_modifier)
+      (struct_modifier)
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Struct field with uninitialized default
+================================================================================
+
+Thing :: struct { data: int = ---; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Using only filter
+================================================================================
+
+Thing :: struct { using,only(x, y) pos: Position; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (struct_field
+          (using_modifier
+            (using_filter_args
+              (identifier)
+              (identifier)))
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Struct modifier type_info_none
+================================================================================
+
+Reduced :: struct #type_info_none { data: int; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_modifier)
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Struct modifier type_info_procedures_are_void_pointers
+================================================================================
+
+Reduced :: struct #type_info_procedures_are_void_pointers { cb: int; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_modifier)
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Struct modifier no_padding after brace
+================================================================================
+
+Thing :: struct { x: u8; y: u32; } #no_padding
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))
+        (struct_field
+          (identifier)
+          (identifier)))
+      (struct_modifier))))
+
+================================================================================
+Polymorphic struct with default parameter
+================================================================================
+
+Holder :: struct (T: Type, N: int = 4) { data: int; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_parameters
+        (struct_parameter
+          (identifier)
+          (identifier))
+        (struct_parameter
+          (identifier)
+          (identifier)
+          (integer_literal)))
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Polymorphic struct with modify block
+================================================================================
+
+Container :: struct (T: Type) #modify { return true; } { value: int; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_parameters
+        (struct_parameter
+          (identifier)
+          (identifier)))
+      (modify_block
+        (block
+          (return_statement
+            (boolean_literal))))
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Field override in extended struct
+================================================================================
+
+Extended :: struct { using base: Base; base.flavor = .CHOCOLATE; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (struct_field
+          (using_modifier)
+          (identifier)
+          (identifier))
+        (struct_field_override
+          (scoped_identifier
+            (identifier)
+            (identifier))
+          (unary_dot_expression
+            (identifier)))))))
+
+================================================================================
+Multiple struct modifiers combined
+================================================================================
+
+GL :: struct #type_info_no_size_complaint #no_padding { x: int; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_modifier)
+      (struct_modifier)
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Struct field with align directive
+================================================================================
+
+Data :: struct { buffer: [1024] int #align 64; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (struct_field
+          (identifier)
+          (array_type
+            (integer_literal)
+            (identifier)))
+        (align_directive
+          (integer_literal))))))
