@@ -2560,8 +2560,17 @@
           "type": "FIELD",
           "name": "left",
           "content": {
-            "type": "SYMBOL",
-            "name": "_expression_or_list"
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_expression_or_list"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "capture_list"
+              }
+            ]
           }
         },
         {
@@ -2636,6 +2645,79 @@
         {
           "type": "STRING",
           "value": ";"
+        }
+      ]
+    },
+    "capture_list": {
+      "type": "PREC_DYNAMIC",
+      "value": -1,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "assignment_capture"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "_expression"
+              }
+            ]
+          },
+          {
+            "type": "REPEAT1",
+            "content": {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": ","
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "SYMBOL",
+                      "name": "assignment_capture"
+                    },
+                    {
+                      "type": "SYMBOL",
+                      "name": "_expression"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "assignment_capture": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "FIELD",
+          "name": "name",
+          "content": {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "identifier"
+              },
+              {
+                "type": "SYMBOL",
+                "name": "discard"
+              }
+            ]
+          }
+        },
+        {
+          "type": "STRING",
+          "value": ":"
         }
       ]
     },
@@ -8783,8 +8865,42 @@
           "type": "CHOICE",
           "members": [
             {
-              "type": "SYMBOL",
-              "name": "identifier"
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "identifier"
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "PREC",
+                      "value": 1,
+                      "content": {
+                        "type": "SEQ",
+                        "members": [
+                          {
+                            "type": "STRING",
+                            "value": "("
+                          },
+                          {
+                            "type": "SYMBOL",
+                            "name": "note_arguments"
+                          },
+                          {
+                            "type": "STRING",
+                            "value": ")"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
+                }
+              ]
             },
             {
               "type": "SYMBOL",
@@ -8793,6 +8909,10 @@
           ]
         }
       ]
+    },
+    "note_arguments": {
+      "type": "PATTERN",
+      "value": "[^)]*"
     },
     "identifier": {
       "type": "PATTERN",
@@ -8909,6 +9029,10 @@
     ],
     [
       "_expression_or_list",
+      "expression_list"
+    ],
+    [
+      "capture_list",
       "expression_list"
     ],
     [
@@ -9061,6 +9185,9 @@
       "array_literal"
     ],
     [
+      "note"
+    ],
+    [
       "_declaration_name",
       "named_return_target"
     ],
@@ -9069,9 +9196,18 @@
       "_expression"
     ],
     [
+      "named_return_target",
+      "assignment_capture"
+    ],
+    [
       "_declaration_name",
       "named_return_target",
       "_expression"
+    ],
+    [
+      "_declaration_name",
+      "named_return_target",
+      "assignment_capture"
     ]
   ],
   "precedences": [],

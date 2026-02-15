@@ -545,35 +545,33 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 
 ## Testing Status
 
-- **Test corpus**: 324 tests passing (9 skipped) across 11 files
+- **Test corpus**: 325 tests passing (9 skipped) across 11 files
 - **Highlight tests**: 4 files — 383 assertions total
 - **how_to files**: **79/80** parsing clean — 98.75% (FAIL: `044_using_advanced/main.jai` — bare identifier `using,except NAMES` form)
-- **examples**: **70/83** parsing clean — 84.3%
-- **Standard library modules**: **77.1%** parsing clean (425/551)
-- **Parser stats**: 39,234 states, 42 GLR conflicts, ~4:47 generation time
+- **examples**: **72/83** parsing clean — 86.7%
+- **Standard library modules**: **78.2%** parsing clean (431/551)
+- **Parser stats**: 39,362 states, 44 GLR conflicts, ~4:47 generation time
 
-**Module failure breakdown (126 files, Pass 7 Step 3)**:
+**Module failure breakdown (120 files, Pass 8 Step 3)**:
 
 | Rank | Pattern | Count | Fixable? |
 |------|---------|-------|----------|
-| 1 | Anonymous struct/union in type position | 65 | No (state explosion) |
+| 1 | Anonymous struct/union in type position | ~65 | No (state explosion) |
 | 2 | Parenthesized expression/type ambiguity | ~13 | Hard (GLR resolution) |
-| 3 | `#overlay` directive | 12 | No (action overflow) |
+| 3 | `#overlay` directive | ~12 | No (action overflow) |
 | 4 | If condition boundary / paren-call ambiguity | ~9 | Hard |
-| 5 | Trailing-colon multi-return (`name:, x = expr`) | 6 | **Potentially yes** |
-| 6 | `#align N` on variable/struct field | 5 | No (action overflow) |
-| 7 | Backslash identifiers (first-error) | 3 | Needs external scanner |
-| 8 | `@selector()` Objective-C | 2 | **Yes** |
-| 9 | `$T/.[types]` polymorphic constraint | 2 | No (spread conflict) |
-| 10 | `if expr & val == { case }` | 2 | No (precedence) |
-| 11 | `<<` prefix dereference | 2 | No (action overflow) |
-| 12 | Other (1 each): bare `return {}`, `#foreign` in `#type`, named return in `#type`, for-loop mods, `operator-` as value | 5 | Mixed |
+| 5 | `#align N` on variable/struct field | ~5 | No (action overflow) |
+| 6 | Backslash identifiers (first-error) | ~3 | Needs external scanner |
+| 7 | `$T/.[types]` polymorphic constraint | ~2 | No (spread conflict) |
+| 8 | `if expr & val == { case }` | ~2 | No (precedence) |
+| 9 | `<<` prefix dereference | ~2 | No (action overflow) |
+| 10 | Other (1 each): bare `return {}`, `#foreign` in `#type`, named return in `#type`, for-loop mods, `operator-` as value, `#type_info_no_size_complaint` | ~6 | Mixed |
 
-**Examples failure categories (13 files)**:
-- Parenthesized expr/type ambiguity: 5 files (incl. `cast(T)(expr)`)
-- Multi-return trailing-colon capture: 4 files
-- Anonymous struct/union: 3 files
+**Examples failure categories (11 files)**:
+- Parenthesized expr/type ambiguity: ~5 files (incl. `cast(T)(expr)`)
+- Anonymous struct/union: ~3 files
 - Braceless if condition boundary: 1 file (`jai_vr.jai` — many instances)
+- Other: 2 files
 
 ## Known Limitations
 
@@ -588,11 +586,11 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 - **Operator name as expression value**: `operator+` as an expression (not just in declarations) needs grammar restructuring.
 - **Braceless if condition boundary**: `if a + b > c { }` may misparse — parser commits to condition=`a` at `+` token, treating `+b > c { }` as braceless body. Note: `!=` operator was fixed in Pass 6 via "unnecessary" GLR conflicts.
 - **using,except bare identifier form**: `using,except NAMES` (bare identifier) removed to save 4 GLR conflicts. Only parenthesized form `using,except(x,y,z)` supported.
-- **Named return capture in assignments**: `name:, x = func()` — capture syntax in assignment LHS (not declarations). Declarations with `:=` work via `named_return_target`, but assignment `=` requires `_expression_or_list` LHS which doesn't support capture annotations. ~6 module files affected.
+- **Named return capture in assignments**: FIXED in Pass 8 via `capture_list`/`assignment_capture` rules. `name:, x = func()` now parses correctly. `prec.dynamic(-1)` on `capture_list` ensures declarations win when both interpretations are valid.
 - **Trailing dot float literals**: `0.` and `2340.` now handled via external scanner (`TRAILING_DOT_FLOAT`). Scanner peeks at character after `.` to disambiguate from `..` (range), `.{` (struct literal), `.[` (array literal), `.*` (dereference).
 - **Named returns in `#type` procedure types**: `#type (x: int) -> result: int, ok: bool` — named returns in procedure type signatures cause action overflow (75,870 > 65,535).
 - **`#foreign` in `procedure_type`**: Adding `#foreign` modifier to procedure types causes action overflow (79,586 > 65,535).
-- **`@selector(name:)` Objective-C attribute**: Appears after procedure body close brace in iOS/macOS interop. Not yet in grammar. ~2 files.
+- **`@selector(name:)` Objective-C attribute**: FIXED in Pass 8 via extending `note` rule with optional parenthesized `note_arguments`. `@selector(windowWillClose:)` now parses as `note(identifier: selector, note_arguments)`. 2 files newly passing.
 - **Backslash identifiers (residual)**: External scanner handles most `name\_part` patterns, but some edge cases remain. ~3 files.
 - **`\d` escape sequence**: Already fixed in grammar — regex uses `[d]` to match literal `d` character. Working correctly.
 - **Bare `remove;` statement**: Already supported — `remove_statement` has `optional($._expression)`. Working correctly.
@@ -602,6 +600,49 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 - **D-style expression hierarchy**: Restricting postfix operations (call, field, index) to reference `_unary_expr` instead of `_expression` achieves 9.3% state reduction (39,630→35,937) but creates cascading GLR conflict issues. Assignment expressions in `_expression` become first-level alternatives, changing conflict resolution behavior. 16 test failures result from `identifier = expr` contexts (named_argument, field_initializer, directive_params, etc.) being parsed as `assignment_expression`. Removing `assignment_expression` from `_expression` causes action overflow (68,031 > 65,535).
 
 ## Session Log
+
+### 2026-02-15 — Pass 8: Full Cycle
+
+**Deep Learning findings**:
+- Tree-Sitter agent: comprehensive research on parameterized_type/call_expression ambiguity, trailing-colon captures, @selector, expression hierarchy. Determined `prec.dynamic(-1)` on `parameterized_type` only fixes `cast(T)(simple_call())` pattern, NOT `(func(args) + expr)` patterns. Root cause: outer `(` triggers `procedure_type` interpretation where `func(args)` is locked in `_type` context.
+- Jai Language agent: investigated trailing-colon capture variants (`name:,` vs `name=,`), confirmed `:` form in assignment context is the primary pattern
+
+**Grammar changes implemented**:
+1. **Trailing-colon multi-return captures** (`name:, x = func()`):
+   - New rules: `capture_list`, `assignment_capture`
+   - `capture_list` uses `prec.dynamic(-1)` so declarations win when both paths valid
+   - 5 new GLR conflicts, +13 states (39,234 → 39,247)
+   - **4 module files + 2 example files newly passing**
+2. **@selector() Objective-C attribute** (`@selector(windowWillClose:)`):
+   - Extended `note` rule with optional parenthesized `note_arguments` (regex `/[^)]*/`)
+   - `prec(1)` on note arguments so `@name(args)` is preferred over `@name` + separate `(args)`
+   - 1 new GLR conflict (`[$.note]`), +115 states (39,247 → 39,362)
+   - **2 module files newly passing**
+3. **Attempted but reverted**: `prec.dynamic(-1)` on `parameterized_type` — only fixed `cast(T)(simple_call())`, not general `(func(args) op expr)` patterns. Net 0 module files gained.
+
+**Integration testing results (Pass 8 Step 3)**:
+
+| Source | Pass | Total | Rate | vs Pass 7 |
+|--------|------|-------|------|-----------|
+| Test corpus | 325 | 325 | 100% | +1 (new capture test) |
+| how_to | 79 | 80 | 98.75% | Same |
+| examples | 72 | 83 | 86.7% | +2 (capture) |
+| modules | 431 | 551 | 78.2% | +6 (4 capture + 2 @selector) |
+
+**Parser stats**: 39,362 states, 44 GLR conflicts (42+2), ~4:47 generation time, ~108MB parser.c
+
+**Newly passing module files** (6):
+- `Android/examples/files.jai` (trailing-colon capture)
+- `Check/bindings/unix.jai` (trailing-colon capture)
+- `Codex/write.jai` (trailing-colon capture)
+- `Subtitles.jai` (trailing-colon capture)
+- `Objective_C/examples/cocoa.jai` (@selector)
+- `Input/macos.jai` (@selector)
+
+**Key observations for next pass**:
+- **Action budget is critical**: `@selector` as standalone `_struct_member` caused +4,368 actions (overflow). The workaround via `note` extension used only +115 states. Always prefer extending existing rules over adding new alternatives to `_struct_member`.
+- **Parenthesized expr/type ambiguity** remains the largest "hard but theoretically fixable" category (~13 files). The root cause is `procedure_type` (bare form) competing with `parenthesized_expression` for outer `(`, locking inner `func(args)` into `_type` context. Possible approaches for next pass: (a) expression hierarchy to create headroom, then (b) deeper GLR restructuring of `procedure_type`.
+- **Novel construct**: `#type_info_no_size_complaint` — undocumented struct modifier in `Objective_C/module.jai`
 
 ### 2026-02-15 — Pass 7: Testing Against Sample Files (Step 3)
 

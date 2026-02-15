@@ -89,6 +89,7 @@ export default grammar({
     [$._statement, $.declaration],
     [$._expression_or_list, $.array_literal],
     [$._expression_or_list, $.expression_list],
+    [$.capture_list, $.expression_list],
     // insert_directive: was [$._expression, $.insert_expression] before split
     [$.expression_list],
     [$.return_value_list, $.expression_list],
@@ -131,9 +132,12 @@ export default grammar({
     [$.procedure_definition],
     [$.binary_expression, $.unary_expression],
     [$.align_directive, $.array_literal],
+    [$.note],
     [$._declaration_name, $.named_return_target],
     [$.named_return_target, $._expression],
+    [$.named_return_target, $.assignment_capture],
     [$._declaration_name, $.named_return_target, $._expression],
+    [$._declaration_name, $.named_return_target, $.assignment_capture],
   ],
 
   word: $ => $.identifier,
@@ -568,7 +572,7 @@ export default grammar({
     expression_statement: $ => seq($._expression, ';'),
 
     assignment_statement: $ => seq(
-      field('left', $._expression_or_list),
+      field('left', choice($._expression_or_list, $.capture_list)),
       field('operator', choice(
         '=', '+=', '-=', '*=', '/=', '%=',
         '&=', '|=', '^=', '<<=', '>>=',
@@ -576,6 +580,23 @@ export default grammar({
       )),
       field('right', $._expression_or_list),
       ';',
+    ),
+
+    // Named return capture list for multi-return assignments:
+    //   found, name:, remainder = split_from_left(...)
+    // At least one assignment_capture must be present; the rest can be expressions.
+    // prec.dynamic(-1) so declaration and expression_list win when both interpretations
+    // are valid (e.g., x, y, z := expr could be capture_list or declaration).
+    capture_list: $ => prec.dynamic(-1, seq(
+      choice($.assignment_capture, $._expression),
+      repeat1(seq(',', choice($.assignment_capture, $._expression))),
+    )),
+
+    // Only ':' capture form — the '=' capture form (name=, ...) is handled
+    // by named_return_target in declaration context (:= and ::).
+    assignment_capture: $ => seq(
+      field('name', choice($.identifier, $.discard)),
+      ':',
     ),
 
     if_statement: $ => prec.right(prec.dynamic(1, seq(
@@ -1385,7 +1406,17 @@ export default grammar({
     // Notes (Attributes)
     // =========================================================================
 
-    note: $ => seq('@', choice($.identifier, $.string_literal)),
+    // Notes (@identifier, @"string", @selector(name:)) — metadata annotations.
+    // The optional parenthesized arguments handle @selector(name:) for Objective-C bindings.
+    // prec(1) to prefer consuming '(' as note arguments rather than leaving it for next rule.
+    note: $ => seq('@', choice(
+      seq($.identifier, optional(prec(1, seq('(', $.note_arguments, ')')))),
+      $.string_literal,
+    )),
+
+    // Arguments inside @note(...) — supports Objective-C selector syntax like
+    // @selector(windowWillClose:) and @selector(windowDidResize:toSize:)
+    note_arguments: _ => /[^)]*/,
 
     // =========================================================================
     // Identifiers

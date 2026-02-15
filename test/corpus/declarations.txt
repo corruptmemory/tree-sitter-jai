@@ -301,3 +301,32 @@ main :: () {
           (call_expression
             (identifier)
             (argument_list)))))))
+
+================================================================================
+Assignment with named return captures
+================================================================================
+
+main :: () {
+    found, name:, remainder = split(text, "\n");
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (assignment_statement
+          (capture_list
+            (identifier)
+            (assignment_capture
+              (identifier))
+            (identifier))
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier)
+              (string_literal
+                (escape_sequence)))))))))

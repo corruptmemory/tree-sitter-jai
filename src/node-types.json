@@ -655,6 +655,26 @@
     }
   },
   {
+    "type": "assignment_capture",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "discard",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "assignment_statement",
     "named": true,
     "fields": {
@@ -664,6 +684,10 @@
         "types": [
           {
             "type": "_expression",
+            "named": true
+          },
+          {
+            "type": "capture_list",
             "named": true
           },
           {
@@ -1000,6 +1024,25 @@
           }
         ]
       }
+    }
+  },
+  {
+    "type": "capture_list",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "assignment_capture",
+          "named": true
+        }
+      ]
     }
   },
   {
@@ -2572,11 +2615,15 @@
     "named": true,
     "fields": {},
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": true,
       "types": [
         {
           "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "note_arguments",
           "named": true
         },
         {
@@ -5231,6 +5278,10 @@
   {
     "type": "no_static_library",
     "named": false
+  },
+  {
+    "type": "note_arguments",
+    "named": true
   },
   {
     "type": "null_literal",
