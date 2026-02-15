@@ -6,6 +6,155 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 tree-sitter-jai is a [tree-sitter](https://tree-sitter.github.io) grammar for the Jai programming language. It generates an incremental parser used for syntax highlighting, code navigation, and structured editing in editors and tools.
 
+
+This file supercedes the prior version of this file still found at [CLAUDE-OLD.md](./CLAUDE-OLD.md)
+
+
+## Strategy for building the tree-sitter parser for Jai
+
+The process follows the following high-level procedure
+
+1. Deep Learning
+2. Parser Development
+3. Testing against sample Jai files
+
+You should repeat the above as much as you can within a 3 hour time block, or until success.
+
+Condition: Not complete/not yet successful: thoroughly checkpoint everything.  Commit but don't push work and wait for further instruction
+
+Condition: Success -- thoroughly checkpoint everything.  Commit but don't push work and wait for further instruction
+
+Success criteria:
+1. All tests pass
+2. "Testing against sample Jai files" succeeds against all files tested.
+3. "Acceptable" grammar build times and state counts.
+
+### Deep Learning
+
+In order to be competent at building the Jai tree-sitter parser we need to develop strong skills in two areas:
+
+1. The Jai Programming Language
+2. How Tree Sitter Parsers work and how to use their associated tools
+
+Overall these learning activities can occur independently as they are separate and distinct skills, so you can run these tasks in parallel.
+
+#### The Jai Programming Language
+
+This activity is intended to develop a deep understanding of the Jai programming language.  This is done at several levels: high-level observations, comments and notes, a detailed and comprehensive 'cheat-sheet', and a compendium of _proven to compile_ Jai code that catalogues uses, examples, and variations of everything found in the "cheat-sheet".  These things together provide "high", "medium", and "low-level"/"nuts-and-bolts" views of the Jai programming language.
+
+A useful addedum to this investigation is cataloging the features of the standard modules that accompany the Jai distribution.
+
+Everything stated above is wrapped up in a detailed Jai skill.
+
+**IMPORTANT NOTE:** You may look at the Jai source code in the distribution directory (`~/jai/jai`) only in the current "step" and step (3) in "Strategy for building the tree-sitter parser for Jai".  You may NEVER look in the distribution directory in step (2) in "Strategy for building the tree-sitter parser for Jai"!  No exceptions!
+
+The procedure for doing the "deep learning" on the Jai programming language is as follows:
+
+1. Load up the existing skill documents and thoroughly digest them. A comprehensive mental model of our "current" state of the Jai programming language (and accompanying standard modules) should be freshly and clearly in mind.
+2. Look for any "novel constructs" that may have been noted in the last pass of steps (2) and (3) in the "Strategy for building the tree-sitter parser for Jai" section -- these items should be expressly looked at in this pass to gain an understanding of these structures.  Further, there should be a detailed investigation as to why and how these "novel constructs" escaped detection on a prior pass of "The Jai Programming Language" "deep dive." Success critera related to this is that steps (2) and (3) in "Strategy for building the tree-sitter parser for Jai" should _never_ find something that you don't discover in this activity.
+3. Thorougly read throug all the Jai source code in the distribution directory `~/jai/jai`.  Start with the `how_to` directory: remember there are multiple directories under this directory -- recursively descend! Then the `modules` directory.  Just like the `how_to` directory, there are recursive directoried here LOOK INTO ALL OF THEM!  Finally, deeply examine the `examples` directory -- RECURSIVELY!
+4. Extensively catalog the Language structures you encounter.  Regarding the `modules` directory: cataloge what features/functions/modules ship with Jai.  When I want you to use the Jai skill you should have both the language and the shipped modules and what they offer clearly in mind.
+5. For every "novel construct" you need to do (at least) the following:
+    a. Add an entry to your cheat-sheet (if not already there).  Always include the Jai version where where you found the entry.  Jai is a quicly evolving language and you'll need to track language/standard modules featues by Jai version.  You can get the Jai version with `~/jai/jai/bin/jai-linux -version`.
+    b. For standard modules you encounter add entries for what you find in your cheat-sheet.  Just like language constructs, include the Jai version.
+    c. For every "novel construct" you find add source code to the skill's compendium.  Every compendium entry must have _at least_ the following information recorded:
+        i. The version of the Jai compiler this snippet has been proven to compile with
+	    ii. The OS/architecture the snippet has been proven to compile against
+	    iii. The source, or sources in the Jai distribution that inspired the snippet
+	    iv. The use-case or cases (a single snippet can, and often will demonstrate multiple features from the cheat-sheet) that are on display in the snippet
+	    v. NOT ALL SNIPPETS WILL COMPILE ON ALL OS/ARCHITECTURES -- Intelligently wrap code in static ifs for conditional compilation
+	    vi. Not all snippets may be compilable at all. This can occur with `#foriegn` imports from system libraries -- not all such libraries will be available in all environments.  Do your best, but I understand there are limits.
+    d. All compendium entries MUST compile.  Use "conditional compliation" "static ifs" as needed, we can check their ability to comple another time.
+6. THOROUGLY update all appropriate Jai skill documents with any/all notes you find useful.  By this step we should have a robust "cheat-sheet" of language constructs/features (with appropriate usage notes), and a robust compendium.  Other skills documents can house any/all other obeservations you care to make that will be useful when working with Jai projects.
+7. "Effectively" drop your memory of things and go back to step 1.  Start with a fresh context so that we can see how well the current pass did its job.  Exit this loop when either of the following critera is met:
+    a. You've repeated this loop 3 times
+    b. No new novel Jai language constructs were recorded.
+8. Make a "timestamped" annotation summarizing findings during this "deep dive" into Jai. **IF** Step 2 in this list FOUND "novel constructs" that may have been noted in the last pass of steps (2) and (3) in the "Strategy for building the tree-sitter parser for Jai" section, then DETAIL your best thory as to how these constructs escaped detection.  Use this information to inform your plans to avoid missing constructs in the next pass.
+
+#### How Tree Sitter Parsers work and how to use their associated tools
+
+The goal of this activity is to make you a seasoned expert in the construction of tree-sitter grammars.
+
+You'll find a script in the current directory: `clone-references.sh` that was used to populate the `reference-grammars` directory.  In that directory you'll find:
+
+* A clone of the `tree-sitter` git repository -- ALL of the project's documentation can be found there
+* Git clones of a number of example tree-sitter grammars
+
+Both of these are essential for study.
+
+You already have an initial "tree-sitter" skill and you should load that up as the goal of this activity is to constructively update that skill.
+
+**IMPORTANT NOTE:** You may NOT look at the Jai source code in the distribution directory (`~/jai/jai`) during this activity!
+
+The procedure for "Deep learning" how Tree Sitter Parsers work and how to use their associated tools is as follows:
+
+1. Load up the existing skill documents and thoroughly digest them. A comprehensive mental model of our "current" state of how Tree Sitter Parsers work should be freshly and clearly in mind.
+2. Examine any tree-sitter related challenges in notes from the last passes of steps (2) and (3) under "Strategy for building the tree-sitter parser for Jai".  If any exist these should inform the core of your research efforts here.
+3. Thoroughly examine the cloned copy of Tree Sitters documentation.  Look for gaps in your current knowledge and skills.  If you found notes in step 2 in this activity deep dive into researching solutions related to those challenge points.
+4. Examine all of the cloned reference languages for useful tips, tricks, knowlege.  Record in your tree-sitter skill if your knowlege is lacking
+5. For each grammer in your reference library:
+    a. Build the grammar with the `tree-sitter` I installed via `cargo`
+	b. Examine the state counts and compare that to the grammar definition, anything interesting?  Did the definers of the grammar do any interesting/useful tricks to avoid state explosions?
+	c. Keep track of the time it took to run the parser generator, compare that between grammars and the Jai grammar you're working on.  Take note of the differences and potential strategies employed to decrease generation time and state count.
+	d. LEARN, LEARN, LEARN! Update notes (in CLAUDE.md) or in your tree sitter skill.
+7. "Effectively" drop your memory of things and go back to step 1.  Start with a fresh context so that we can see how well the current pass did its job.  Exit this loop when either of the following critera is met:
+    a. You've repeated this loop 3 times
+    b. No new insights/notes are recorded in your tree sitter skill.
+
+### Parser Development
+
+This is the core of the activity.  This process cannot begin unless step (1 - Deep Learning) under "Strategy for building the tree-sitter parser for Jai" has concluded.
+
+**IMPORTANT NOTE:** You may NOT look at the Jai source code in the distribution directory (`~/jai/jai`) during this activity.  You need to trust the work done in "The Jai Programming Language" under "Deep Learning" is good enough to proceed.
+
+In all prior iterations of this effort, this step has proven to be the most difficult to make good progress in.
+
+Core principle and aim of this effort: you're NOT building a perfect parser for Jai using tree-sitter.  You're trying to find a balance point between "high precision" and "speed of parsing, size of parser, and time to build parser."  As of the time of this writing the current grammar and parser is highly "over fit" in the "curve fitting/AI" sense.  It's quite precise, but at the cost of slow execution and parser generation times compared to other language tree sitter parsers.  We have to make progress in this area.  This all said, it's fully understood that the Jai language, because of its flexible syntax, poses unique challenges to building a tree-sitter parser in the first place.  Let's see what we can do.
+
+Before proceeding it's essential that you fully digest your Jai skill and "tree sitter" skill.  This is time where all that "deep learning" pays off.
+
+The development of the tree sitter parser is broken into the following phases:
+
+Phase 1: test case generation and testing
+
+1. Read and digest the current grammar
+2. Using ONLY the information in the Jai skill, speculatively create test and highlight test cases.  Clearly the aim of this step is to ADD test cases given our Jai skill data that we currently don't have test cases for.  Be thorough, don't miss constructs we know are in the Jai skill we don't have test cases for.
+3. Run all the tests.  Make particular not of the "slow parsing" warnings -- these are indications of real problems.  Record these cases.  This information is essential for Phase 2.
+
+If ALL the test cases succeed checkpoint and document everything, then proceed to "Phase 2".  **NOTE:** yes, for a variety of reasons we may encounter test cases we may never get to pass.  These "exceptional cases" are excluded from the notion of "ALL" in this context.  "ALL" should mean all test cases that aren't "exceptional" and are pratically addressable.
+
+4. (assumes we have test failures) Mark all but one (i.e.: pick a test to concentrate on) of the "new test cases" as skip.
+5. Try to fix the grammar. Make note of grammar genration time, state count, and performance warnings.  Then go to step 3.
+
+Phase 2: refine and experiment
+
+The goal of this phase is to come up with creative ways to reduce the complexity/cost of our grammar.
+
+Remember: the goal of a "tree sitter" grammar is that it is "good enough" for syntax highlighting, but does not have to capture precise syntax of the language in the same way that a compiler needs to understand that syntax.
+
+As a result, this comes down to considering "reimagingings" and running limited experiments to see how changes in the grammar influence various performance characteristics AND the quality of the "syntax and highlighting" of a Jai source file.
+
+Suggestion 1: consider "syntacical" or "conceptual" collapse.  Are there things that can be "grouped together" in a way that simplifies the grammer but doesn't make the highlighting experience ineffective or unusable?
+
+Suggestion 2: question assumptions.  Pick an assumption you have about what is or is not makeing the parser generated by tree sitter complex or bloated.  Pick an assumption or 2 and run experiments to see if your assumptions are correct or not.
+
+Suggestion 3: explore hunches.  Each iteration throug all 3 steps under "Strategy for building the tree-sitter parser for Jai" adds more information.  Develop hunches and see if they play out.
+
+You need to reasonably "time box" these efforts.  When you're done experimenting the following should be true:
+
+1. All tests still pass (even if you have to rever to the inital state produced by Phase 1)
+2. You've thorougly noted issues that you would like the next "Deep Learning - How Tree Sitter Parsers work and how to use their associated tools" to look more deeply into
+
+After your "time box is up", checkpoint and document everything and then move on to step (3) under "Strategy for building the tree-sitter parser for Jai"
+
+### Testing against sample Jai files
+
+**IMPORTANT NOTE:** You may look at the Jai source code in the distribution directory (`~/jai/jai`) only in the current activity.  Also, include all of the Jai source code in the Jai skill compendium.
+
+This is a simple step: run ALL of the Jai source code through the last known good parser coming out of step (2) under "Strategy for building the tree-sitter parser for Jai".  YOU ARE NOT TRYING TO FIX THE PARSER HERE!! This is just to see how much real Jai code we can parse successfully.  Document all failures.  In particular idenitify and note "novel constructs" that failed to parse so that step "Deep Learning - The Jai Programming Language" can look into why it missed such constructs.
+
+Go to step (1) under "Strategy for building the tree-sitter parser for Jai"
+
 ## Build & Development Commands
 
 ```bash
@@ -309,22 +458,6 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
   - Improved from 57% (314/551) via: rotate operators (`<<<`/`>>>`), `push_context,defer_pop`, `#no_abc`/`#no_aoc` loop directives
   - Top error patterns (unfixable by file count): anonymous union/struct inline (~24), `#elsewhere` (~14), backslash identifiers (~12), `#overlay` (action overflow, ~12), `<<` prefix dereference (action overflow), `#align` field suffix (action overflow)
 
-## Development Workflow Protocol
-
-**Follow the attack strategy in `attack-strategy.md`.** The phases are:
-
-1. **Deep Jai Knowledge** (Step 1) — Build comprehensive Jai language skill from distribution source, cheatsheet, and compendium. Every construct must be documented.
-2. **Deep Tree-Sitter Knowledge** (Step 2) — Study tree-sitter docs, reference grammars, known issues. Build skill and CLAUDE.md.
-3. **Apply Knowledge to Grammar** (Step 3) — Has 4 sub-steps:
-   1. **Speculative tests first** — Write comprehensive corpus tests derived from Jai skill knowledge. Mark failing ones `:skip`. Do NOT pipe Jai source files until this is done.
-   2. **Deep think on restructuring** — Analyze grammar bottlenecks with full knowledge base.
-   3. **Get tests passing** — Fix grammar to pass skipped tests, or document as unfixable.
-   4. **Feed sample Jai source** — Parse how_to/ and modules/ files.
-
-**Critical feedback loop**: If Step 3.4 (feeding Jai source) reveals syntax constructs NOT already in the test suite, this is a **clear signal that Step 1 was incomplete**. STOP parser work immediately. Go back to Deep Jai Knowledge, understand how/why the construct was missed, re-examine all source material, expand the cheatsheet and compendium, then return to Step 3.
-
-The speculative test suite must be comprehensive enough that real Jai source introduces NO surprises.
-
 ## Known Limitations
 
 - **Anonymous struct/enum in type argument position**: `Blentity(struct {...})` causes parser state explosion. Cannot add `struct_definition` or `union_definition` to `_expression` or `_type` contexts.
@@ -340,100 +473,9 @@ The speculative test suite must be comprehensive enough that real Jai source int
 - **Braceless if condition boundary**: `if a + b > c { }` may misparse — parser commits to condition=`a` at `+` token, treating `+b > c { }` as braceless body.
 - **using,except bare identifier form**: `using,except NAMES` (bare identifier) removed to save 4 GLR conflicts. Only parenthesized form `using,except(x,y,z)` supported.
 
-## Key Jai Syntax Summary
-
-### Declarations
-- `name := value` — variable with type inference
-- `name :: value` — constant (procedures, structs, enums, compile-time values)
-- `name : Type = value` — typed variable
-- `name : Type` — default-initialized
-- `name : Type = ---` — uninitialized
-
-### Procedures
-```jai
-name :: (params) -> ReturnType { body }
-name :: (x: $T) -> T { }                    // polymorphic
-name :: () -> result: int, ok: bool { }      // named returns
-name :: () -> string, success: bool { }      // mixed named/unnamed returns
-name :: () -> result: *Entity = null, status := SUCCESS { }  // returns with defaults
-name :: () #expand { }                       // macro
-name :: () #c_call { }                       // C calling convention
-name :: () #no_aoc { }                       // no automatic output capture
-name :: () #cpp_method #foreign lib;         // C++ method
-name :: () #no_alias { }                     // no pointer aliasing
-name :: () #intrinsic;                       // compiler intrinsic
-name :: () #foreign;                         // foreign without library
-```
-
-### For Loop Modifiers
-```jai
-for array { }                                // basic
-for < array { }                              // reverse (unconditional)
-for * array { }                              // pointer (unconditional)
-for < * array { }                            // both (either order)
-for * < array { }                            // both (either order)
-for <=reversed array { }                     // conditional reverse (baked bool)
-for *=cast(bool)(flags & .PTR), <=cast(bool)(flags & .REV)  array { }  // both conditional
-for `it, `it_index: array { }              // backticked iterator bindings
-```
-
-### Using Modifiers
-```jai
-using x;                                     // promote fields to scope
-using,except(a, b) x;                       // exclude specific fields
-using,except NAMES x;                        // exclude via identifier reference
-using,except .["x","y"] x;                  // exclude via array literal
-using,except #run fn() x;                   // exclude via compile-time expression
-using,only(a, b) x;                          // include only specific fields
-using,map(transform_fn) x;                  // transform field names
-using #as base: Entity;                      // implicit cast (in struct fields)
-using,except(x,y,z) q: Quaternion;          // in parameter position (simplified)
-```
-
-### Directives
-```jai
-#asm AVX, AVX2 { ... }                      // inline assembly (opaque body)
-#insert(break=break label) body;             // insert with params
-#insert -> ReturnType { body }               // insert short form
-#code decl;                                  // code literal (accepts declarations)
-#code,typed expr;                            // code with modifier
-#run,stallable expr;                         // run with modifier
-#Context                                     // context type
-#module_parameters(NAME := default) () { }   // module params with defaults
-#import,string "code";                       // import from string literal
-#program_export                              // export procedure to executable
-#program_export "entry"                      // export with name
-using enum u16 { ... }                       // anonymous using enum
-(.*) cast(*s64) data;                        // prefix dereference
-cast,force(Type) expr;                       // unsafe cast
-x <<< 3;                                     // rotate left
-x >>> 3;                                     // rotate right
-`push_context,defer_pop context;             // push context with deferred pop (in #expand macros)
-for 0..size-1 #no_abc #no_aoc { }            // loop-body directives (no array bounds check, no auto output capture)
-#library,system,no_dll "lib";                // library with multiple modifiers
-#if OS == { case .WIN; ... } else #if ...    // static if case form with else chain
-+x                                           // unary plus
-success &&= check();                         // compound logical assignment
-operator ! :: (a: T) -> bool { }             // operator overload (! supported)
-#line                                         // current source line number
-#compile_time                                 // boolean: true at compile time
-#exists(context.foo)                          // check if symbol exists
-#deprecated "message"                         // procedure deprecation with message
-#discard param: Type                          // discardable parameter modifier
-#if cond  #load "a.jai"; else  #load "b.jai"; // braceless static if/else
-#library,system,link_always "lib";            // library with link_always modifier
-#add_context name: Type;                      // add to implicit context
-#add_context name := value;                   // add context with type inference
-#add_context #as using base: Context_Base;    // add context with #as and using
-#import "X"(A = 1, B = 2,);                  // trailing comma in import params OK
-#module_parameters(A := 1, B := 2,);          // trailing comma in module params OK
-```
-
 ## Session Log
 
 ### 2026-02-14 — Phase 3.4: Module Source Feeding & Knowledge Feedback Loop
-
-**Methodology applied**: Per attack-strategy.md, when module parsing revealed 10 novel constructs not in the test suite, we stopped parser work and returned to Phase 1 (Deep Jai Knowledge). Each construct was: (1) located in Jai distribution source, (2) verified to compile with `jai-linux`, (3) added to cheatsheet and compendium, (4) covered with corpus tests, (5) then grammar was updated where feasible.
 
 **Grammar changes implemented** (survived testing):
 - `<<<`/`>>>` rotate operators at SHIFT precedence — fixed `modules/md5.jai`
