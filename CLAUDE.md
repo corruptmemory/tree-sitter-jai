@@ -1159,3 +1159,71 @@ Cloned repo is 0.27.0 (vs 0.26.5 installed). Same ABI 15, same `u16::MAX` action
 
 **Skill materials updated**:
 - `~/.claude/skills/jai-language/references/cheatsheet.md` — Added: named return target destructuring at call site, parameterized unions, `@selector(name:)` annotation syntax
+
+### 2026-02-15 — Pass 6: Deep Learning — Novel Construct Investigation
+
+**Novel constructs investigated** (all from Pass 5 testing failures):
+
+1. **`\d` escape sequence (TREE-SITTER BUG CONFIRMED)**:
+   - Grammar regex `/\\d[0-9]{1,3}/` is broken — tree-sitter's regex engine interprets `\d` as digit char class `[0-9]`, not literal `\d`
+   - Fix needed: use `[d]` character class instead: `/\\[d][0-9]{1,3}/`
+   - 4 files use `\d` escapes: `examples/beta_key_mailer/email_keys.jai:44`, `examples/beta_key_mailer/generate_keys.jai:41`, `examples/codex_view/src/main.jai:309`, `how_to/005_strings.jai:297`
+   - Verified: confirmed bug by testing `printf 'x :: "\\d123";\n' | tree-sitter parse` — fails with ERROR
+
+2. **Bare `remove;` statement**:
+   - Grammar requires `remove <expr>;` but Jai allows bare `remove;` (implicit `it`)
+   - 1 module file (`modules/Input/windows.jai:85`), 3 example occurrences (`examples/codex_view/src/draw_live_allocations.jai:152-154`)
+   - Common pattern: `for items.* if condition remove;`
+
+3. **`#bytes` directive (standalone statement)**:
+   - NOT limited to `#asm` blocks — appears as standalone statement
+   - Syntax: `#bytes .[byte, byte, ...];` — array literal of raw machine code bytes
+   - 6 uses across 3 files, all ARM64-specific: `Runtime_Support.jai` (4), `rpmalloc/rpmalloc.jai` (1), also referenced in `Program_Print/module.jai`
+
+4. **Function-call style cast `cast(Type, expr)` (MAJOR DISCOVERY)**:
+   - Introduced in beta 0.2.005 ("Caststravaganza") as Option 2
+   - Chosen by community vote (75%) in beta 0.2.006
+   - ~92 uses across distribution (mostly Android modules)
+   - Coexists with prefix form `cast(Type) expr` — gradual migration planned
+   - This is the officially endorsed future direction for cast syntax!
+
+5. **Dotted field names in struct literal initializers**:
+   - `field.subfield = value` inside `.{ ... }` — sets nested struct members
+   - ~40 uses in `modules/Android/Toolchain/manifest.jai`
+   - Also indexed initializers: `values[1] = 7` (`how_to/007_struct_literals.jai:136`)
+
+6. **Non-dot struct literal in assignment** (`ptr.* = { ... }`):
+   - `examples/VR/jai_vr.jai:654`: `external_swapchain.* = { images = ..., format = ... };`
+   - Non-dot struct literal used in dereference-assignment position
+
+7. **`#intrinsic "linkname"` variant**:
+   - `#intrinsic` can take optional string for LLVM intrinsic name
+   - Example: `llvm_trap :: () #intrinsic "llvm.debugtrap";` (`Runtime_Support.jai:474`)
+
+8. **Tagged union `,,` bindings**: Already in cheatsheet from Pass 5. No actual uses in distribution yet (only in CHANGELOG documentation). Feature is experimental.
+
+**Cheatsheet updates**:
+- Cast section: Added function-call style `cast(Type, expr)` with full provenance
+- Loop Control: Added bare `remove;` form
+- Inline Assembly: Added `#bytes` as standalone directive (not `#asm`-only)
+- Struct Literals: Added dotted subfield initializers
+- Escape Sequences: Added `\d` usage examples and tree-sitter bug note
+- Procedures: Added `#intrinsic "linkname"` variant
+- New table: "Tree-Sitter Grammar Issues" tracking parser bugs for development
+
+**New compendium file**:
+- `~/.claude/skills/jai-language/compendium/17_pass6_novel_constructs.jai` — Compilation-verified, demonstrates function-call cast, bare remove, `\d` escapes, dotted struct literals
+
+**Root cause analysis — why these were missed in prior passes**:
+
+1. **Function-call cast**: Missed because prior passes focused on `how_to/` files which exclusively use the prefix form. The function-call form is mainly used in Android modules (a platform we weren't deeply examining). The CHANGELOG deep-dive that would have revealed this was focused on newer entries (0.2.019-0.2.025), not the older 0.2.005-0.2.006 "Caststravaganza" entry.
+
+2. **`\d` escape**: Was documented in `how_to/005_strings.jai` but the actual USAGE of `\d` in real code is rare (only 4 files). The cheatsheet had the entry but testing was never done against the grammar to verify it actually worked.
+
+3. **Bare `remove;`**: Only 1 module file uses this form. All how_to examples use `remove it;`. The bare form is likely implicit (compiler fills in `it`) but underdocumented.
+
+4. **`#bytes`**: Only used for ARM64 targets which weren't in the scanning focus. Only 3 files use it, and it's in runtime/system code, not user-facing modules.
+
+5. **Dotted struct literal fields**: Concentrated in a single Android module (`manifest.jai`) that wasn't in our scanning path. The `how_to/007_struct_literals.jai` shows indexed `values[1]=7` but not dotted `field.subfield=val`.
+
+**Mitigation for future passes**: Systematically grep for ALL directive patterns, ALL cast forms, and ALL remove/break/continue forms at the start of each deep learning pass. Don't assume how_to files are comprehensive for syntax variants — they often show only the most common forms.
