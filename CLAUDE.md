@@ -229,7 +229,7 @@ All generated files (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) 
   - **Pass 4 improvements**: Fixed `//` in string literals (+0 states), `#add_context :: constant` (+91), `#if then stmt` (included), `#foreign lib "link_name"` (+640). Net: +731 states from Pass 3 (38,899 → 39,630).
   - **Pass 5 improvements**: Merged `#Context` into `compile_time_constant` (-518 actions), `#no_aoc`/`#no_abc` standalone block (-1,810 actions!), `named_return_target` for `name=,`/`name:,` (+18 actions, +3 GLR conflicts), parameterized union (+38 actions), cast comma form `cast(type, expr)` (-56 actions), `enum_definition` in `_type` (+0 actions, +0 states!). Net: -1,182 states from Pass 4 (39,630 → 38,448), -2,328 action entries.
   - **Still blocked** (exceed 65535 action limit or require conflict changes): `#overlay` struct directive (67,759 actions), `#align` field suffix (78,465 actions), `operator_name` in `scoped_identifier`, `$T/.[types]` polymorphic constraint, anonymous struct/union in type positions (state explosion), `<<` prefix dereference (78,534 actions), named returns in `#type` proc types (75,870 actions), `#foreign` in `procedure_type` (79,586 actions).
-  - **GLR resolution issue**: `call_expression` vs `parameterized_type` inside `parenthesized_expression` — parser misidentifies `func(args)` as `parameterized_type` when nested in parentheses. `prec.dynamic` does not resolve this. Affects ~8 module files.
+  - **GLR resolution issue**: `call_expression` vs `parameterized_type` inside `parenthesized_expression` — parser misidentifies `func(args)` as `parameterized_type` when nested in parentheses. `prec.dynamic` does not resolve this. Affects ~19 module files + 8 example files (largest single fixable category).
 
 ## Architecture
 
@@ -485,34 +485,45 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 
 - **Test corpus**: 322 tests passing (9 skipped) across 11 files: advanced_features, control_flow, declarations, directives, enums, expressions, milestones, modules_and_imports, procedures, structs, types
 - **Highlight tests**: 4 files — basics.jai (38), advanced.jai (27), milestones.jai (57), comprehensive.jai (261) — **383 assertions total**
-- **how_to files**: **78/80** parsing clean — 97.5%
+- **how_to files**: **79/80** parsing clean — 98.75%
   - FAIL: `044_using_advanced/main.jai` — `using,except .["x","y","z"]` array literal form (known limitation, removed to save 4 conflicts)
-  - FAIL: `160_type_restrictions.jai` — `Blentity(struct {...})` anonymous struct in type arg (MISSING node at line 247)
-- **examples**: **65/83** parsing clean — 78.3%
+- **examples**: **67/83** parsing clean — 80.7%
 - **Standard library modules**: **76.9%** parsing clean (424/551)
-  - Pass 5 improvements: +32 files from Pass 4 (392→424), driven by: anonymous enum in type (+16), cast comma form (+6), `#Context` merger (+3), `#no_aoc` block (+2), named_return_target (+3), parameterized union (+1), highlight query fix (+1)
-  - Comprehensive categorization of 127 remaining failures:
+  - Pass 5 improvements: +32 files from Pass 4 (392→424), 22 files improved vs last checkpoint, 0 regressions
+  - Driven by: anonymous enum in type (+16), cast comma form (+6), `#Context` merger (+3), `#no_aoc` block (+2), named_return_target (+3), parameterized union (+1), highlight query fix (+1)
+  - Comprehensive categorization of 127 remaining failures (Step 3 formal testing):
 
     | Rank | Pattern | Files | Status |
     |------|---------|-------|--------|
-    | 1 | Anonymous struct/union inline | ~58 | BLOCKED — state explosion |
-    | 2 | `#overlay` directive | ~12 | BLOCKED — action overflow (67,759) |
-    | 3 | `call_expression` vs `parameterized_type` in parens | ~8 | BLOCKED — GLR resolution issue |
-    | 4 | `cast(Type)(expr)` inside parens | ~7 | Partial — related to rank 3 |
-    | 5 | `name:, x = func()` capture in assignment | ~6 | Needs assignment LHS support |
-    | 6 | `#align N` field suffix | ~5 | BLOCKED — action overflow (78,465) |
-    | 7 | `<<` prefix dereference | ~3 | BLOCKED — action overflow (78,534) |
-    | 8 | Backslash identifiers | ~3 | Needs external scanner changes |
-    | 9 | `@selector(name:)` Obj-C attribute | ~2 | Low priority — 2 files |
-    | 10 | `$T/.[types]` polymorphic constraint | ~2 | BLOCKED — spread conflict |
-    | 11 | Trailing dot float `0.` | ~1 | BLOCKED — breaks range `0..10` |
-    | 12 | `operator-` as expression value | ~1 | BLOCKED — grammar restructuring |
-    | 13 | Various single-file issues | ~17 | Mixed feasibility |
+    | 1 | Anonymous struct/union inline | 61 | BLOCKED — state explosion |
+    | 2 | Call-in-parenthesized-expression (parameterized_type ambiguity) | 19 | BLOCKED — GLR resolution issue |
+    | 3 | `#overlay` directive | 12 | BLOCKED — action overflow (67,759) |
+    | 4 | Multi-return trailing-colon (`name:, x = func()`) | 6 | Needs assignment LHS support |
+    | 5 | `#align N` field suffix | 5 | BLOCKED — action overflow (78,465) |
+    | 6 | Backslash identifiers (residual) | 3 | Needs external scanner changes |
+    | 7 | `<<` prefix dereference | 2 | BLOCKED — action overflow (78,534) |
+    | 8 | `@selector(name:)` Obj-C attribute | 2 | Low priority |
+    | 9 | `#type_info_no_size_complaint` | 2 | Potentially fixable |
+    | 10 | `$T/.[types]` polymorphic constraint | 2 | BLOCKED — spread conflict |
+    | 11 | Float trailing dot (`0.`, `2340.`) | 2 | BLOCKED — breaks range `0..10` |
+    | 12 | Switch form with binary expr in condition | 2 | Potentially fixable |
+    | 13 | Various single-file issues | 8 | Mixed (braceless if, operator value, #bytes, #foreign in #type, return {}, etc.) |
+
+- **Examples failure categories** (16 files):
+  - Parenthesized expr/call ambiguity: 8 files
+  - Braceless if with nested calls: 2 files
+  - Multi-return named capture: 5 files
+  - Anonymous struct/union: 3 files
+  - `\d` escape sequence regex BUG: 3 files (FIXABLE)
+  - Bare `remove;` without expression: 1 file (FIXABLE)
+  - Non-dot struct literal `{field=val}`: 2 files
+  - Tagged union `,,` syntax: 1 file
+  - using,except forms: 1 file (known limitation)
 
 - **Compendium**: **13/16** parsing clean — 81.3%
-  - FAIL: `13_advanced_operators.jai` — `<<` prefix dereference (deprecated in 0.2.022)
+  - FAIL: `13_advanced_operators.jai` — `<<` prefix dereference (action overflow)
   - FAIL: `14_struct_directives.jai` — `#overlay` (action overflow)
-  - FAIL: `15_language_evolution.jai` — non-dot struct literal `{3, 4}` in expression
+  - FAIL: `15_language_evolution.jai` — non-dot struct literal `{3, 4}` + tagged union `,,`
 
 ## Known Limitations
 
@@ -533,8 +544,11 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 - **`#foreign` in `procedure_type`**: Adding `#foreign` modifier to procedure types causes action overflow (79,586 > 65,535).
 - **`@selector(name:)` Objective-C attribute**: Appears after procedure body close brace in iOS/macOS interop. Not yet in grammar. ~2 files.
 - **Backslash identifiers (residual)**: External scanner handles most `name\_part` patterns, but some edge cases remain. ~3 files.
-- **Parameterized union**: `union(param:Type=default) { }` — union with compile-time parameters. Not yet in grammar.
-- **`if expr == {` case form**: Switch-like case form on regular `if` (not just static `#if`). Need to verify support.
+- **`\d` escape sequence (BUG)**: The regex `/\\d[0-9]{1,3}/` in grammar.js uses `\d` as the digit metacharacter, not literal backslash-d. Fix: properly escape to match `\d010`, `\d013`, etc. 3 example files affected.
+- **Bare `remove;` statement**: Grammar requires `remove <expression>;` but Jai allows bare `remove;` to remove the current iterator. Fix: make expression optional. 1 example file affected.
+- **`#bytes` directive**: Undocumented compiler intrinsic. Appears in `Jai_Lexer/module.jai`. Not in grammar.
+- **Tagged union `,,` syntax**: `.TAG ,, field: Type;` syntax for discriminated union value binding. New in beta 0.2.023. Not in grammar.
+- **Non-dot struct literal**: `{field = value}` without leading dot. Ambiguous with blocks — very difficult to implement.
 - **D-style expression hierarchy**: Restricting postfix operations (call, field, index) to reference `_unary_expr` instead of `_expression` achieves 9.3% state reduction (39,630→35,937) but creates cascading GLR conflict issues. Assignment expressions in `_expression` become first-level alternatives, changing conflict resolution behavior. 16 test failures result from `identifier = expr` contexts (named_argument, field_initializer, directive_params, etc.) being parsed as `assignment_expression`. Removing `assignment_expression` from `_expression` causes action overflow (68,031 > 65,535).
 
 ## Session Log
@@ -577,6 +591,56 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 | compendium/ | 13 | 16 | 81.3% | +1 |
 
 **Remaining failure categorization** (127 module files): Anonymous struct/union (~58), `#overlay` (~12), call/parameterized_type GLR issue (~8), cast-in-parens (~7), capture-in-assignment (~6), `#align` suffix (~5), `<<` prefix (~3), backslash ids (~3), misc (~25).
+
+### 2026-02-15 — Testing Against Sample Jai Files (Pass 5, Step 3)
+
+**Context**: Final step of the fifth iteration. Comprehensive testing of ALL Jai source files through the parser.
+
+**Results summary**:
+
+| Source | Pass | Total | Rate | Change vs Pass 4 |
+|--------|------|-------|------|-------------------|
+| how_to/ (recursive) | 79 | 80 | 98.75% | +1 |
+| examples/ (recursive) | 67 | 83 | 80.7% | +2 |
+| modules/ (recursive) | 424 | 551 | 76.9% | +32 |
+| compendium/ | 13 | 16 | 81.3% | +1 |
+| Test corpus | 322 | 322 | 100% | +9 |
+| Highlight assertions | 383 | 383 | 100% | +0 |
+
+**Improvement tracking**: 22 module files improved, 0 regressions from previous checkpoint. how_to improved from 78→79 (160_type_restrictions.jai now passes).
+
+**Novel constructs discovered in Pass 5 testing** (for next Deep Learning):
+
+| # | Construct | Files | Fixability | Priority |
+|---|-----------|-------|------------|----------|
+| 1 | `\d` escape sequence regex bug | 3 (examples) | **FIXABLE** — regex bug in grammar.js | **HIGH** — quick win |
+| 2 | Bare `remove;` (no expression) | 1 (examples) | **FIXABLE** — make expression optional | **HIGH** — quick win |
+| 3 | `#bytes` directive | 1 (modules) | NEW — not in cheatsheet | MEDIUM |
+| 4 | Tagged union `,,` syntax | 1 (compendium) | NEW — not in cheatsheet | MEDIUM |
+| 5 | Non-dot struct literal `{field=val}` | 2 (examples) | DIFFICULT — ambiguity with blocks | LOW |
+| 6 | `return { ... }` bare-brace literal | 1 (modules) | DIFFICULT — same as #5 | LOW |
+| 7 | Dotted field name in struct literal | 1 (modules) | POTENTIALLY FIXABLE | LOW |
+| 8 | `#foreign` inside `#type` | 1 (modules) | BLOCKED — action overflow | LOW |
+| 9 | Named return in `#type` | 1 (modules) | BLOCKED — action overflow | LOW |
+
+**Quick wins for next Parser Development pass**:
+- Fix `\d` escape regex — change `/\\d[0-9]{1,3}/` to properly escape the backslash (3 files)
+- Make `remove_statement` expression optional — allows bare `remove;` (1 file)
+- Add `#type_info_no_size_complaint` to grammar — 2 module files
+
+**Root cause analysis — why novel constructs escaped Deep Learning Pass 5**:
+1. **`\d` escape sequence**: This was IN the grammar but broken due to a JavaScript regex subtlety — `\\d` in a regex matches any digit (metacharacter), not literal `\d`. The cheatsheet documented `\d` escapes, but the grammar implementation was never tested with actual `\d` usage.
+2. **Bare `remove;`**: The cheatsheet documented `remove` with an expression but didn't explicitly note that the expression is optional. The how_to files always use `remove it;` with an expression.
+3. **Tagged union `,,`**: Experimental feature new in beta 0.2.023. The compendium file was created during Pass 5 Deep Learning but the grammar rule wasn't implemented.
+4. **`#bytes`**: Appears only in `Jai_Lexer/module.jai`. A specialized compiler intrinsic not in how_to documentation.
+
+**Corrective actions for next Deep Learning pass**:
+- Grep for `\\d` in all test files to verify escape sequence coverage
+- Grep for bare `remove;` usage patterns
+- Grep for `#bytes` directive to document its semantics
+- Grep for `,,` in union contexts for tagged union syntax
+- Test ALL grammar escape sequences against actual Jai files
+- Specifically look for `\d010`, `\d013`, `\d032` patterns (CR, LF, space)
 
 ### 2026-02-15 — Deep Learning Pass 5: Jai Language Investigation
 
