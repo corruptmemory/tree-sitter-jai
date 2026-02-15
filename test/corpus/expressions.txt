@@ -719,6 +719,49 @@ main :: () { ptr := *x; }
             (identifier)))))))
 
 ================================================================================
+Not-equal binary expression
+================================================================================
+
+main :: () {
+    x := a != b;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (binary_expression
+            (identifier)
+            (identifier)))))))
+
+================================================================================
+Not-equal in if condition
+================================================================================
+
+#if OS != .ANDROID {
+    x := 1;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (static_if
+    (binary_expression
+      (identifier)
+      (unary_dot_expression
+        (identifier)))
+    (block
+      (declaration
+        (identifier)
+        (integer_literal)))))
+
+================================================================================
 String literal with double slashes
 ================================================================================
 
@@ -737,3 +780,4 @@ main :: () {
         (declaration
           (identifier)
           (string_literal (string_content)))))))
+

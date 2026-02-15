@@ -8,6 +8,7 @@ enum TokenType {
     ASM_BODY,
     ERROR_SENTINEL,
     BACKSLASH_IDENTIFIER,
+    TRAILING_DOT_FLOAT,
 };
 
 static void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -242,6 +243,52 @@ static bool scan_backslash_identifier(TSLexer *lexer) {
     return true;
 }
 
+static bool scan_trailing_dot_float(TSLexer *lexer) {
+    // Match: [0-9][0-9_]*. where . is NOT followed by:
+    //   digit (would be regular float like 123.45)
+    //   .     (would be range operator ..)
+    //   {     (struct literal .{)
+    //   [     (array literal .[)
+    //   *     (dereference .*)
+    //   letter/underscore (field access)
+    // This handles Jai's trailing-dot float syntax: 2340. means 2340.0
+
+    if (lexer->lookahead < '0' || lexer->lookahead > '9') return false;
+
+    // Consume digits and underscores
+    while (!lexer->eof(lexer) &&
+           ((lexer->lookahead >= '0' && lexer->lookahead <= '9') ||
+            lexer->lookahead == '_')) {
+        advance(lexer);
+    }
+
+    // Must be followed by a dot
+    if (lexer->lookahead != '.') return false;
+
+    // Checkpoint before consuming the dot
+    lexer->mark_end(lexer);
+    advance(lexer);
+
+    // Check what follows the dot
+    if (!lexer->eof(lexer)) {
+        int32_t next = lexer->lookahead;
+        if ((next >= '0' && next <= '9') ||  // regular float
+            next == '.' ||                     // range operator
+            next == '{' ||                     // struct literal
+            next == '[' ||                     // array literal
+            next == '*' ||                     // dereference
+            is_ident_start(next)) {            // field access
+            // Not a trailing-dot float — revert to before the dot
+            return false;
+        }
+    }
+
+    // It's a trailing-dot float (e.g., 2340.)
+    lexer->mark_end(lexer);
+    lexer->result_symbol = TRAILING_DOT_FLOAT;
+    return true;
+}
+
 void *tree_sitter_jai_external_scanner_create(void) { return NULL; }
 void tree_sitter_jai_external_scanner_destroy(void *payload) {}
 unsigned tree_sitter_jai_external_scanner_serialize(void *payload, char *buffer) { return 0; }
@@ -274,6 +321,11 @@ bool tree_sitter_jai_external_scanner_scan(void *payload, TSLexer *lexer,
 
     if (valid_symbols[BACKSLASH_IDENTIFIER] && is_ident_start(lexer->lookahead)) {
         return scan_backslash_identifier(lexer);
+    }
+
+    if (valid_symbols[TRAILING_DOT_FLOAT] &&
+        lexer->lookahead >= '0' && lexer->lookahead <= '9') {
+        return scan_trailing_dot_float(lexer);
     }
 
     return false;

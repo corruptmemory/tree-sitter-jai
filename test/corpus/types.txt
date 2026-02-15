@@ -186,7 +186,7 @@ x: (*int);
 (source_file
   (declaration
     (identifier)
-    (procedure_type
+    (parenthesized_type
       (pointer_type
         (identifier)))))
 

@@ -63,6 +63,7 @@ export default grammar({
     $._asm_body,
     $._error_sentinel,
     $.backslash_identifier,
+    $._trailing_dot_float,
   ],
 
   supertypes: $ => [
@@ -104,6 +105,13 @@ export default grammar({
     [$.for_statement, $.unary_expression, $.field_expression],
     [$.for_statement, $.unary_expression, $.index_expression],
     [$.for_statement, $.unary_expression, $.struct_literal],
+    // != disambiguation: despite tree-sitter reporting these as "unnecessary", they are
+    // required for the lexer to correctly tokenize != (vs ! as unary NOT). Without these,
+    // `x := a != b` fails with ERROR at the ! character in ALL expression contexts.
+    [$.if_statement, $.unary_expression, $.binary_expression],
+    [$.for_statement, $.unary_expression, $.binary_expression],
+    [$.while_statement, $.unary_expression, $.binary_expression],
+    [$.static_if, $.unary_expression, $.binary_expression],
     [$._statement, $.for_statement],
     [$._statement, $.if_statement],
     [$._statement, $.while_statement],
@@ -514,7 +522,7 @@ export default grammar({
       '#cpp_method',
       '#cpp_return_type_is_non_pod',
       '#no_alias',
-      '#intrinsic',
+      prec.right(seq('#intrinsic', optional($.string_literal))),
     ),
 
     // =========================================================================
@@ -550,6 +558,7 @@ export default grammar({
       $.asm_block,
       $.insert_directive,
       $.overflow_check_block,
+      $.bytes_directive,
       $.note,
       ';',
     ),
@@ -680,7 +689,7 @@ export default grammar({
       ';',
     ),
 
-    remove_statement: $ => seq(optional('`'), 'remove', $._expression, ';'),
+    remove_statement: $ => seq(optional('`'), 'remove', optional($._expression), ';'),
 
     push_context_statement: $ => choice(
       seq(
@@ -926,7 +935,10 @@ export default grammar({
 
     field_initializer: $ => seq(
       field('name', $.identifier),
-      optional(seq('[', field('index', $._expression), ']')),
+      optional(choice(
+        seq('[', field('index', $._expression), ']'),
+        seq('.', field('subfield', $.identifier)),
+      )),
       '=',
       field('value', $._expression),
     ),
@@ -1000,13 +1012,17 @@ export default grammar({
         repeat($.procedure_modifier),
       ),
       // Bare procedure type (-> optional; disambiguated by GLR)
-      seq(
+      // prec.dynamic(-1) so call_expression wins over parameterized_type
+      // when identifier(args) appears inside parentheses. Without this,
+      // (func(a)) is parsed as procedure_type(parameterized_type) instead of
+      // parenthesized_expression(call_expression). Go grammar uses same pattern.
+      prec.dynamic(-1, seq(
         '(',
         commaSep(choice($.parameter, $._type)),
         ')',
         optional(seq('->', $._type)),
         repeat($.procedure_modifier),
-      ),
+      )),
     ),
 
     polymorphic_type: $ => seq(
@@ -1287,6 +1303,8 @@ export default grammar({
       $.block,
     )),
 
+    bytes_directive: $ => seq('#bytes', $.array_literal, ';'),
+
     library_expression: $ => seq(
       '#library',
       repeat(seq(',', choice('system', 'no_dll', 'link_always', 'no_static_library'))),
@@ -1300,6 +1318,7 @@ export default grammar({
     _literal: $ => choice(
       $.integer_literal,
       $.float_literal,
+      alias($._trailing_dot_float, $.float_literal),
       $.string_literal,
       $.boolean_literal,
       $.null_literal,
@@ -1340,7 +1359,7 @@ export default grammar({
     escape_sequence: _ => token.immediate(choice(
       /\\[nrt0e\\"\/%]/,
       /\\x[0-9a-fA-F]{2}/,
-      /\\d[0-9]{1,3}/,
+      /\\[d][0-9]{1,3}/,
       /\\u[0-9a-fA-F]{4}/,
       /\\U[0-9a-fA-F]{8}/,
     )),
