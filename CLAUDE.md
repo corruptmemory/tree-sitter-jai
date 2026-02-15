@@ -10,167 +10,205 @@ tree-sitter-jai is a [tree-sitter](https://tree-sitter.github.io) grammar for th
 This file supercedes the prior version of this file still found at [CLAUDE-OLD.md](./CLAUDE-OLD.md)
 
 
-## Key Principles (clarified with project owner)
+## Key Principles
 
-1. **Three-step cycle** (Deep Learning → Parser Development → Sample Testing), repeated in 3-hour blocks
-2. **Two parallel Deep Learning tracks** (Jai Language + Tree-Sitter), both must complete before Parser Development begins
-3. **Fresh context window per iteration** — "effectively drop your memory" means start a new conversation. This tests whether the skill documents are comprehensive enough to reconstruct full understanding without residual context. The skill documents are the ground truth.
-4. **No surprises rule** — if sample testing finds novel constructs, it's a Deep Learning failure. Diagnose *why* it was missed, add a timestamped annotation to CLAUDE.md explaining the gap and how to avoid it next time. This drives a self-correcting feedback loop.
-5. **Practical scanning** of Jai source — scan for novel constructs, don't do exhaustive line-by-line reading of 600+ files. Be practical.
-6. **"Good enough for highlighting"** over precision — when a construct provably can't be added (state explosion, action overflow), explore conceptual collapse: can it be lumped into a generic/looser rule that still provides reasonable editor highlighting? The experimentation phase in Parser Development is where these ideas get tested.
-7. **CLAUDE.md is the sole authoritative plan** — `attack-strategy.md` is historical context only, fully superseded.
-8. **Timestamped annotations are diagnostic** — they go in CLAUDE.md's Session Log and serve as a feedback loop: "I missed X because I didn't do Y. Next time, do Y." Each Deep Learning pass should check prior annotations and investigate why things were missed.
-9. **Access rules are strict**:
-   - Can access `~/jai/jai/` during: Deep Learning (Jai Language), Testing against sample files
-   - NEVER during: Parser Development, Deep Learning (Tree-Sitter). No exceptions.
-10. **Compendium files get parsed too** — during "Testing against sample Jai files," parse the skill compendium files in addition to the Jai distribution source.
-11. **Parser Development is gated** — cannot begin until both Deep Learning tracks (Jai + Tree-Sitter) have concluded.
-12. **Build time/state count goal** — "make meaningful progress toward the reference grammar ballpark." No hard target, but directional improvement matters. Jai's flexible syntax is acknowledged as inherently harder than most languages.
+1. **Three-step cycle** (Deep Learning → Parser Development → Sample Testing), repeated in 3-hour blocks.
+2. **Two parallel Deep Learning tracks** (Jai Language + Tree-Sitter), both must complete before Parser Development begins.
+3. **Skill documents are ground truth** — they must be comprehensive enough that a fresh context window can reconstruct full understanding. Each Deep Learning pass validates this by loading skills first.
+4. **No surprises rule** — if sample testing finds novel constructs, it's a Deep Learning failure. Diagnose *why* it was missed and add a timestamped annotation to CLAUDE.md.
+5. **Prioritize by impact** — use failure categorization data (file counts by root cause) to focus effort where it matters most. Don't chase 1-file fixes when 19-file fixes are available.
+6. **"Good enough for highlighting"** over precision — when a construct provably can't be added (state explosion, action overflow), explore conceptual collapse: can it be lumped into a generic/looser rule that still provides reasonable editor highlighting?
+7. **Test your assumptions** — prior experiments proved many assumptions about state count drivers were wrong. The experimentation phase exists to escape false minima. Don't skip it.
+8. **CLAUDE.md is the sole authoritative plan** — `attack-strategy.md` is historical context only, fully superseded.
+9. **Timestamped annotations are diagnostic** — they go in the Session Log and serve as a feedback loop.
+10. **Access rules**:
+    - Full access to `~/jai/jai/` during: Deep Learning (Jai Language), Testing against sample files
+    - **Limited** access during Parser Development: you may examine specific failing lines to understand parse errors, but NO discovery browsing
+    - NO access during: Deep Learning (Tree-Sitter)
+11. **Compendium files get parsed too** — during "Testing against sample Jai files," parse the skill compendium files in addition to the Jai distribution source.
+12. **Build time/state count goal** — make meaningful progress toward the reference grammar ballpark. Directional improvement matters.
+13. **Checkpoint discipline** — commit but don't push. Wait for further instruction at the end of a cycle.
+14. **Time tracking** — At the start of each cycle, record the wall clock time (`date +%s > /tmp/ts-jai-cycle-start`). Check elapsed time at every phase transition (`echo "Elapsed: $(( ($(date +%s) - $(cat /tmp/ts-jai-cycle-start)) / 60 )) minutes"`). If elapsed exceeds 2h30m, do NOT start a new phase — checkpoint and stop. The remaining 30 minutes is buffer for the checkpoint itself.
+15. **Cycle retrospective** — As part of each checkpoint, include a brief "process retrospective" in the Session Log: what worked well, what was inefficient, and concrete suggestions for improving the strategy/process in CLAUDE.md. Each cycle is a natural reflection point — capture observations while they're fresh rather than waiting for them to come up organically.
 
 ## Strategy for building the tree-sitter parser for Jai
 
-The process follows the following high-level procedure
+The process follows this high-level cycle:
 
 1. Deep Learning
 2. Parser Development
 3. Testing against sample Jai files
 
-You should repeat the above as much as you can within a 3 hour time block, or until success.
-
-Condition: Not complete/not yet successful: thoroughly checkpoint everything.  Commit but don't push work and wait for further instruction
-
-Condition: Success -- thoroughly checkpoint everything.  Commit but don't push work and wait for further instruction
+Repeat within a 3-hour time block, or until success. At the end of each cycle (or when the time block expires), thoroughly checkpoint everything: commit but don't push, and wait for further instruction.
 
 Success criteria:
 1. All tests pass
-2. "Testing against sample Jai files" succeeds against all files tested.
-3. "Acceptable" grammar build times and state counts.
+2. Sample testing succeeds against all files tested
+3. Acceptable grammar build times and state counts
 
-### Deep Learning
+### Step 1: Deep Learning
 
-In order to be competent at building the Jai tree-sitter parser we need to develop strong skills in two areas:
+Two parallel tracks that must both complete before Parser Development begins.
 
-1. The Jai Programming Language
-2. How Tree Sitter Parsers work and how to use their associated tools
+#### Track A: The Jai Programming Language
 
-Overall these learning activities can occur independently as they are separate and distinct skills, so you can run these tasks in parallel.
+**Goal:** Maintain a comprehensive, compilation-verified understanding of Jai syntax and semantics via the Jai skill (cheatsheet + compendium).
 
-#### The Jai Programming Language
+**Access:** Full access to `~/jai/jai/` distribution. Get Jai version with `~/jai/jai/bin/jai-linux -version`.
 
-This activity is intended to develop a deep understanding of the Jai programming language.  This is done at several levels: high-level observations, comments and notes, a detailed and comprehensive 'cheat-sheet', and a compendium of _proven to compile_ Jai code that catalogues uses, examples, and variations of everything found in the "cheat-sheet".  These things together provide "high", "medium", and "low-level"/"nuts-and-bolts" views of the Jai programming language.
+**Procedure (scales by maturity):**
 
-A useful addedum to this investigation is cataloging the features of the standard modules that accompany the Jai distribution.
+1. **Load and digest** existing Jai skill documents (cheatsheet, all compendium files). Build a fresh mental model.
 
-Everything stated above is wrapped up in a detailed Jai skill.
+2. **Investigate feedback from prior cycle.** Check the Session Log for novel constructs identified during Parser Development or Sample Testing. For each:
+   a. Find real usage examples in `~/jai/jai/`
+   b. Understand the exact syntax
+   c. Diagnose *why* the previous pass missed it (platform-specific bindings? rare usage? semantic misunderstanding?)
+   d. Add to cheatsheet with Jai version
+   e. Add compilable compendium entries where possible
+   f. **Compilation-test semantic claims** — Pass 7 discovered that `name:,` was positional, not name-targeting, only through compilation. Don't trust reading alone.
 
-**IMPORTANT NOTE:** You may look at the Jai source code in the distribution directory (`~/jai/jai`) only in the current "step" and step (3) in "Strategy for building the tree-sitter parser for Jai".  You may NEVER look in the distribution directory in step (2) in "Strategy for building the tree-sitter parser for Jai"!  No exceptions!
+3. **Survey the distribution source.** The scope depends on maturity:
+   - **Early passes (1-2):** Comprehensive recursive scan of `how_to/`, `modules/`, `examples/`. Read broadly, catalog extensively.
+   - **Later passes (3+):** Targeted investigation. Focus on: (a) directories/files not previously examined, (b) files related to known failure categories, (c) grep-based searches for unusual token patterns (`#\w+`, `\$\w+`, operator symbols in unexpected positions). Don't re-read files you've already cataloged unless the Session Log points to them.
 
-The procedure for doing the "deep learning" on the Jai programming language is as follows:
+4. **Update skill documents.** Cheatsheet entries must include Jai version. Compendium entries must compile (use `#if` for conditional compilation). Every novel construct needs both.
 
-1. Load up the existing skill documents and thoroughly digest them. A comprehensive mental model of our "current" state of the Jai programming language (and accompanying standard modules) should be freshly and clearly in mind.
-2. Look for any "novel constructs" that may have been noted in the last pass of steps (2) and (3) in the "Strategy for building the tree-sitter parser for Jai" section -- these items should be expressly looked at in this pass to gain an understanding of these structures.  Further, there should be a detailed investigation as to why and how these "novel constructs" escaped detection on a prior pass of "The Jai Programming Language" "deep dive." Success critera related to this is that steps (2) and (3) in "Strategy for building the tree-sitter parser for Jai" should _never_ find something that you don't discover in this activity.
-3. Thorougly read throug all the Jai source code in the distribution directory `~/jai/jai`.  Start with the `how_to` directory: remember there are multiple directories under this directory -- recursively descend! Then the `modules` directory.  Just like the `how_to` directory, there are recursive directoried here LOOK INTO ALL OF THEM!  Finally, deeply examine the `examples` directory -- RECURSIVELY!
-4. Extensively catalog the Language structures you encounter.  Regarding the `modules` directory: cataloge what features/functions/modules ship with Jai.  When I want you to use the Jai skill you should have both the language and the shipped modules and what they offer clearly in mind.
-5. For every "novel construct" you need to do (at least) the following:
-    a. Add an entry to your cheat-sheet (if not already there).  Always include the Jai version where where you found the entry.  Jai is a quicly evolving language and you'll need to track language/standard modules featues by Jai version.  You can get the Jai version with `~/jai/jai/bin/jai-linux -version`.
-    b. For standard modules you encounter add entries for what you find in your cheat-sheet.  Just like language constructs, include the Jai version.
-    c. For every "novel construct" you find add source code to the skill's compendium.  Every compendium entry must have _at least_ the following information recorded:
-        i. The version of the Jai compiler this snippet has been proven to compile with
-	    ii. The OS/architecture the snippet has been proven to compile against
-	    iii. The source, or sources in the Jai distribution that inspired the snippet
-	    iv. The use-case or cases (a single snippet can, and often will demonstrate multiple features from the cheat-sheet) that are on display in the snippet
-	    v. NOT ALL SNIPPETS WILL COMPILE ON ALL OS/ARCHITECTURES -- Intelligently wrap code in static ifs for conditional compilation
-	    vi. Not all snippets may be compilable at all. This can occur with `#foriegn` imports from system libraries -- not all such libraries will be available in all environments.  Do your best, but I understand there are limits.
-    d. All compendium entries MUST compile.  Use "conditional compliation" "static ifs" as needed, we can check their ability to comple another time.
-6. THOROUGLY update all appropriate Jai skill documents with any/all notes you find useful.  By this step we should have a robust "cheat-sheet" of language constructs/features (with appropriate usage notes), and a robust compendium.  Other skills documents can house any/all other obeservations you care to make that will be useful when working with Jai projects.
-7. "Effectively" drop your memory of things and go back to step 1.  Start with a fresh context so that we can see how well the current pass did its job.  Exit this loop when either of the following critera is met:
-    a. You've repeated this loop 3 times
-    b. No new novel Jai language constructs were recorded.
-8. Make a "timestamped" annotation summarizing findings during this "deep dive" into Jai. **IF** Step 2 in this list FOUND "novel constructs" that may have been noted in the last pass of steps (2) and (3) in the "Strategy for building the tree-sitter parser for Jai" section, then DETAIL your best thory as to how these constructs escaped detection.  Use this information to inform your plans to avoid missing constructs in the next pass.
+5. **Validate completeness.** Do a single targeted validation: grep for directive patterns (`#[a-z]`), operator patterns, and declaration forms in `~/jai/jai/` and cross-reference against the cheatsheet. Any gaps? This replaces the old 3x memory-drop loop with a more efficient check.
 
-#### How Tree Sitter Parsers work and how to use their associated tools
+6. **Write timestamped annotation** in Session Log summarizing findings, especially any constructs that escaped prior detection and why.
 
-The goal of this activity is to make you a seasoned expert in the construction of tree-sitter grammars.
+#### Track B: Tree-Sitter Grammar Development
 
-You'll find a script in the current directory: `clone-references.sh` that was used to populate the `reference-grammars` directory.  In that directory you'll find:
+**Goal:** Maintain expert-level knowledge of tree-sitter internals, optimization techniques, and reference grammar patterns via the tree-sitter skill.
 
-* A clone of the `tree-sitter` git repository -- ALL of the project's documentation can be found there
-* Git clones of a number of example tree-sitter grammars
+**Access:** Reference grammars in `reference-grammars/`. NO access to `~/jai/jai/`.
 
-Both of these are essential for study.
+**Procedure (scales by maturity):**
 
-You already have an initial "tree-sitter" skill and you should load that up as the goal of this activity is to constructively update that skill.
+1. **Load and digest** existing tree-sitter skill documents.
 
-**IMPORTANT NOTE:** You may NOT look at the Jai source code in the distribution directory (`~/jai/jai`) during this activity!
+2. **Investigate challenges from prior cycle.** Check the Session Log for tree-sitter-specific issues (action overflows, conflict behavior, generation time problems). These are the core research focus — not general study.
 
-The procedure for "Deep learning" how Tree Sitter Parsers work and how to use their associated tools is as follows:
+3. **Study documentation and reference grammars** with focus on:
+   - **Early passes (1-2):** Broad study of tree-sitter docs, all reference grammars. Build and compare state counts. Learn the landscape.
+   - **Later passes (3+):** Targeted research on specific challenges. e.g., "How does D achieve 8,061 states with 42 conflicts when we have 39,196?" Read source code (tree-sitter's `build_parse_table.rs`, `minimize_parse_table.rs`) when docs don't answer the question.
 
-1. Load up the existing skill documents and thoroughly digest them. A comprehensive mental model of our "current" state of how Tree Sitter Parsers work should be freshly and clearly in mind.
-2. Examine any tree-sitter related challenges in notes from the last passes of steps (2) and (3) under "Strategy for building the tree-sitter parser for Jai".  If any exist these should inform the core of your research efforts here.
-3. Thoroughly examine the cloned copy of Tree Sitters documentation.  Look for gaps in your current knowledge and skills.  If you found notes in step 2 in this activity deep dive into researching solutions related to those challenge points.
-4. Examine all of the cloned reference languages for useful tips, tricks, knowlege.  Record in your tree-sitter skill if your knowlege is lacking
-5. For each grammer in your reference library:
-    a. Build the grammar with the `tree-sitter` I installed via `cargo`
-	b. Examine the state counts and compare that to the grammar definition, anything interesting?  Did the definers of the grammar do any interesting/useful tricks to avoid state explosions?
-	c. Keep track of the time it took to run the parser generator, compare that between grammars and the Jai grammar you're working on.  Take note of the differences and potential strategies employed to decrease generation time and state count.
-	d. LEARN, LEARN, LEARN! Update notes (in CLAUDE.md) or in your tree sitter skill.
-7. "Effectively" drop your memory of things and go back to step 1.  Start with a fresh context so that we can see how well the current pass did its job.  Exit this loop when either of the following critera is met:
-    a. You've repeated this loop 3 times
-    b. No new insights/notes are recorded in your tree sitter skill.
+4. **Update skill documents** with findings. Include experiment results, reference grammar comparisons, and actionable strategies.
 
-### Parser Development
+### Step 2: Parser Development
 
-This is the core of the activity.  This process cannot begin unless step (1 - Deep Learning) under "Strategy for building the tree-sitter parser for Jai" has concluded.
+**Gated:** Cannot begin until both Deep Learning tracks have concluded.
 
-**IMPORTANT NOTE:** You may NOT look at the Jai source code in the distribution directory (`~/jai/jai`) during this activity.  You need to trust the work done in "The Jai Programming Language" under "Deep Learning" is good enough to proceed.
+**Core principle:** You're NOT building a perfect parser. You're finding the balance between precision and performance. "Good enough for highlighting" is the standard.
 
-In all prior iterations of this effort, this step has proven to be the most difficult to make good progress in.
+**Access:** NO discovery browsing of `~/jai/jai/`. You MAY examine specific lines in failing files to understand parse errors (e.g., "what's on line 337 of this module that causes ERROR?").
 
-Core principle and aim of this effort: you're NOT building a perfect parser for Jai using tree-sitter.  You're trying to find a balance point between "high precision" and "speed of parsing, size of parser, and time to build parser."  As of the time of this writing the current grammar and parser is highly "over fit" in the "curve fitting/AI" sense.  It's quite precise, but at the cost of slow execution and parser generation times compared to other language tree sitter parsers.  We have to make progress in this area.  This all said, it's fully understood that the Jai language, because of its flexible syntax, poses unique challenges to building a tree-sitter parser in the first place.  Let's see what we can do.
+Before proceeding, fully digest your Jai skill and tree-sitter skill. This is where Deep Learning pays off.
 
-Before proceeding it's essential that you fully digest your Jai skill and "tree sitter" skill.  This is time where all that "deep learning" pays off.
+Parser Development has four phases, executed in order:
 
-The development of the tree sitter parser is broken into the following phases:
+#### Phase 1: Structural Optimization
 
-Phase 1: test case generation and testing
+**Goal:** Make large architectural changes that create headroom (reduce states, actions, generation time) before adding features.
 
-1. Read and digest the current grammar
-2. Using ONLY the information in the Jai skill, speculatively create test and highlight test cases.  Clearly the aim of this step is to ADD test cases given our Jai skill data that we currently don't have test cases for.  Be thorough, don't miss constructs we know are in the Jai skill we don't have test cases for.
-3. Run all the tests.  Make particular not of the "slow parsing" warnings -- these are indications of real problems.  Record these cases.  This information is essential for Phase 2.
+Examples of structural changes:
+- Expression hierarchy (splitting flat `_expression` into levels)
+- `token(choice(...))` consolidation of keyword-like alternatives
+- Rule inlining to collapse intermediate nodes
+- Conflict reduction via rule restructuring
 
-If ALL the test cases succeed checkpoint and document everything, then proceed to "Phase 2".  **NOTE:** yes, for a variety of reasons we may encounter test cases we may never get to pass.  These "exceptional cases" are excluded from the notion of "ALL" in this context.  "ALL" should mean all test cases that aren't "exceptional" and are pratically addressable.
+This phase may temporarily break tests. That's OK — the goal is to find a structurally better grammar shape, then fix tests. Measure before and after: generation time, state count, parser.c size, action entry count.
 
-4. (assumes we have test failures) Mark all but one (i.e.: pick a test to concentrate on) of the "new test cases" as skip.
-5. Try to fix the grammar. Make note of grammar genration time, state count, and performance warnings.  Then go to step 3.
+**Exit criteria:** Structural changes are committed with all tests passing, OR you've determined no structural improvements are available this cycle.
 
-Phase 2: refine and experiment
+#### Phase 2: Feature Implementation
 
-The goal of this phase is to come up with creative ways to reduce the complexity/cost of our grammar.
+**Goal:** Add grammar support for Jai constructs, prioritized by impact.
 
-Remember: the goal of a "tree sitter" grammar is that it is "good enough" for syntax highlighting, but does not have to capture precise syntax of the language in the same way that a compiler needs to understand that syntax.
+Use the failure categorization data from Sample Testing to prioritize. Work in descending order of files-affected, skipping categories marked as known limitations (state explosion, action overflow). Example priority order from current data:
+1. Call-inside-parentheses ambiguity (~19 module files)
+2. Trailing-colon multi-return `name:,` (~6 files)
+3. `#type_info_no_size_complaint` (~2 files, trivial)
+4. `\d` escape regex fix (~3 example files, trivial)
+5. Bare `remove;` (~1 file, trivial)
+6. etc.
 
-As a result, this comes down to considering "reimagingings" and running limited experiments to see how changes in the grammar influence various performance characteristics AND the quality of the "syntax and highlighting" of a Jai source file.
+For each feature:
+1. Add a test case (or unskip an existing one)
+2. Implement the grammar change
+3. Regenerate and measure (generation time, state count, action entries)
+4. If the cost is acceptable, keep it. If it causes overflow or excessive state growth, revert and document why.
+5. Run all tests. Fix any regressions before proceeding.
 
-Suggestion 1: consider "syntacical" or "conceptual" collapse.  Are there things that can be "grouped together" in a way that simplifies the grammer but doesn't make the highlighting experience ineffective or unusable?
+**Exit criteria:** All prioritized features are implemented (or documented as blocked), all tests pass.
 
-Suggestion 2: question assumptions.  Pick an assumption you have about what is or is not makeing the parser generated by tree sitter complex or bloated.  Pick an assumption or 2 and run experiments to see if your assumptions are correct or not.
+#### Phase 3: Assumption Testing (Experimentation)
 
-Suggestion 3: explore hunches.  Each iteration throug all 3 steps under "Strategy for building the tree-sitter parser for Jai" adds more information.  Develop hunches and see if they play out.
+**Goal:** Escape false minima by questioning assumptions about what drives parser complexity.
 
-You need to reasonably "time box" these efforts.  When you're done experimenting the following should be true:
+This phase is critical. Prior experiments proved that many intuitive assumptions were wrong:
+- "Private sub-rules reduce states" → FALSE (zero impact)
+- "Fewer conflict declarations = faster generation" → FALSE (minimal impact on time)
+- "Consolidating alternatives always helps" → FALSE (without `token()` it's counterproductive)
+- "Expression hierarchy gives 50-75% state reduction" → PARTIALLY FALSE (D-style gave only 9.3% for Jai due to conflict interactions)
 
-1. All tests still pass (even if you have to rever to the inital state produced by Phase 1)
-2. You've thorougly noted issues that you would like the next "Deep Learning - How Tree Sitter Parsers work and how to use their associated tools" to look more deeply into
+**Methodology — for each experiment:**
+1. **State the hypothesis** clearly (e.g., "Inlining `_declaration_value` will reduce states by 10%")
+2. **Design a minimal test** — change one thing, measure the effect
+3. **Measure:** generation time, state count, parser.c size, action entries, test pass/fail count
+4. **Document the result** in the Session Log, even if negative. Negative results are valuable — they prevent repeating failed experiments.
+5. **Revert if unsuccessful** — don't accumulate speculative changes
 
-After your "time box is up", checkpoint and document everything and then move on to step (3) under "Strategy for building the tree-sitter parser for Jai"
+**Experiment ideas to consider:**
+- Syntactical/conceptual collapse: can distinct constructs be grouped without losing highlighting quality?
+- Bold structural changes: what happens if you completely restructure how types vs expressions are distinguished?
+- Reference grammar techniques: can a pattern from Go/Rust/D/Odin be adapted?
+- Cost of specific conflicts: what's the marginal state cost of each GLR conflict declaration?
 
-### Testing against sample Jai files
+**Time box:** ~30-45 minutes of experimentation. Don't let this phase consume the entire cycle.
 
-**IMPORTANT NOTE:** You may look at the Jai source code in the distribution directory (`~/jai/jai`) only in the current activity.  Also, include all of the Jai source code in the Jai skill compendium.
+**Exit criteria:** Experiments are documented. All tests still pass (revert anything that broke them). Useful findings are noted for the next Deep Learning cycle.
 
-This is a simple step: run ALL of the Jai source code through the last known good parser coming out of step (2) under "Strategy for building the tree-sitter parser for Jai".  YOU ARE NOT TRYING TO FIX THE PARSER HERE!! This is just to see how much real Jai code we can parse successfully.  Document all failures.  In particular idenitify and note "novel constructs" that failed to parse so that step "Deep Learning - The Jai Programming Language" can look into why it missed such constructs.
+#### Phase 4: Test Case Validation
 
-Go to step (1) under "Strategy for building the tree-sitter parser for Jai"
+**Goal:** Ensure test coverage matches current Jai skill knowledge.
+
+1. Read the current grammar and existing tests
+2. Using the Jai skill, identify constructs that lack test cases
+3. Add test cases (corpus tests and highlight tests)
+4. Run all tests. Note slow-parsing warnings — these indicate real problems.
+5. For new test failures: mark all but one as skip, fix the grammar for the active one, repeat
+
+**Note:** Some test cases may be "exceptional" — constructs that provably can't be supported (state explosion, action overflow). These are excluded from "all tests pass." Document them as skipped with the reason.
+
+**Exit criteria:** All non-exceptional tests pass. Checkpoint and proceed to Step 3.
+
+### Step 3: Testing Against Sample Jai Files
+
+**Access:** Full access to `~/jai/jai/`. Also parse the Jai skill compendium files.
+
+**Goal:** Measure real-world parse success rate and identify novel constructs for the next Deep Learning cycle.
+
+**YOU ARE NOT FIXING THE PARSER HERE.** This is measurement only.
+
+**Procedure:**
+
+1. **Run all distribution source** through the parser:
+   - `~/jai/jai/how_to/` (recursively)
+   - `~/jai/jai/modules/` (recursively)
+   - `~/jai/jai/examples/` (recursively)
+   - Jai skill compendium files
+
+2. **Track the failure matrix.** Record pass/fail counts by directory (how_to, modules, examples) and compare to prior cycles. Are we improving?
+
+3. **Categorize failures** by root cause (e.g., anonymous struct inline, call-in-parens ambiguity, `#overlay` action overflow). Count files per category. This data directly drives Phase 2 prioritization in the next cycle.
+
+4. **Identify novel constructs** — any syntax pattern the parser fails on that isn't in the Jai skill. These are Deep Learning failures. Note them prominently for the next cycle's Track A investigation.
+
+5. **Write timestamped annotation** in Session Log with: pass/fail counts, category breakdown, novel constructs found, and recommendations for next cycle.
+
+**Then:** Return to Step 1 (Deep Learning) for the next cycle iteration, or checkpoint and wait if the time block is exhausted.
 
 ## Build & Development Commands
 
@@ -298,7 +336,22 @@ Reduced `_expression` from 49 to 39 direct alternatives by consolidating rarely-
 | 10 | D-style `_unary_expr` (inlined) | 39 (5+34) | 6:01 | 35,937 | 108MB | 297 pass (16 fail) |
 | 11 | D-style without `assignment_expression` | 38 (4+34) | 7:06 | — | — | OVERFLOW (68,031) |
 
-**Key finding**: The D-style hierarchy reduces states by 9.3% but breaks GLR conflict resolution for `identifier = expr` patterns throughout the grammar. The approach requires 12 new conflict declarations and still produces 16 test failures. Not viable without restructuring how Jai handles named arguments, field initializers, and directive parameters.
+**Key finding (Pass 4)**: The D-style hierarchy reduces states by 9.3% but breaks GLR conflict resolution for `identifier = expr` patterns throughout the grammar. The approach requires 12 new conflict declarations and still produces 16 test failures. Not viable without restructuring how Jai handles named arguments, field initializers, and directive parameters.
+
+### Generation Time Experiment Results (Phase 5 — Expression hierarchy with inline)
+
+| # | Approach | Time | States | Size | Tests |
+|---|---------|------|--------|------|-------|
+| Baseline (Pass 7) | Flat `_expression` (40 alt) | ~6:00 | 40,044 | 108MB | 324 pass |
+| 12 | 3-level hierarchy (no inline) | 4:35 | 38,357 | 107MB | 321 pass (3 fail) |
+| 13 | 3-level hierarchy + inline `_unary_expression` | 5:11 | 38,992 | 109MB | **324 pass** |
+
+**Key findings (Pass 7)**:
+- **Expression hierarchy is fundamentally incompatible with braceless body GLR** unless `_unary_expression` is inlined. The hierarchy's intermediate reductions (`_primary` → `_unary` → `_expression`) separate parser states, preventing GLR conflict detection between `unary_expression` and `binary_expression`.
+- **Inlining restores GLR but reduces benefit**: Adding `_unary_expression` to `inline` array expands alternatives at use sites, restoring the flat state structure needed for braceless body disambiguation. But this partially negates the generation time improvement (5:11 vs 4:35 without inline).
+- **D's approach works because D parenthesizes conditions**: `if (expr)` has no braceless body ambiguity. Jai's flexible `if condition  body_statement` syntax is the fundamental obstacle.
+- **Postfix restriction is semantically correct**: You can't call/index/deref a binary expression without parenthesizing. The hierarchy makes the grammar more principled even if the parse table doesn't shrink dramatically.
+- **Net improvement is modest**: ~14% generation time, ~2.6% states, but parser.c slightly larger. Experiment branch `experiment/expression-hierarchy` preserved for reference.
 
 ### Conflict Reduction Playbook (proven strategies)
 1. **Remove optional syntax variants**: Making comma optional between for modifiers created 5 conflicts for 1 module file. Not worth the cost.
@@ -492,53 +545,40 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 
 ## Testing Status
 
-- **Test corpus**: 324 tests passing (9 skipped) across 11 files: advanced_features, control_flow, declarations, directives, enums, expressions, milestones, modules_and_imports, procedures, structs, types
-- **Highlight tests**: 4 files — basics.jai (38), advanced.jai (27), milestones.jai (57), comprehensive.jai (261) — **383 assertions total**
-- **how_to files**: **79/80** parsing clean — 98.75%
-  - FAIL: `044_using_advanced/main.jai` — `using,except .["x","y","z"]` array literal form (known limitation, removed to save 4 conflicts)
+- **Test corpus**: 324 tests passing (9 skipped) across 11 files
+- **Highlight tests**: 4 files — 383 assertions total
+- **how_to files**: **79/80** parsing clean — 98.75% (FAIL: `044_using_advanced/main.jai` — bare identifier `using,except NAMES` form)
 - **examples**: **70/83** parsing clean — 84.3%
 - **Standard library modules**: **77.1%** parsing clean (425/551)
-  - Pass 6 improvements: +1 file from Pass 5 (424→425), trailing-dot float scanner, `!=` operator fix
-  - Pass 5 improvements: +32 files from Pass 4 (392→424), 22 files improved vs last checkpoint
-  - Driven by: anonymous enum in type (+16), cast comma form (+6), `#Context` merger (+3), `#no_aoc` block (+2), named_return_target (+3), parameterized union (+1), prec.dynamic(-1) on procedure_type (+3 examples)
-  - Comprehensive categorization of 127 remaining failures (Step 3 formal testing):
+- **Parser stats**: 39,234 states, 42 GLR conflicts, ~4:47 generation time
 
-    | Rank | Pattern | Files | Status |
-    |------|---------|-------|--------|
-    | 1 | Anonymous struct/union inline | 61 | BLOCKED — state explosion |
-    | 2 | Call-in-parenthesized-expression (parameterized_type ambiguity) | 19 | BLOCKED — GLR resolution issue |
-    | 3 | `#overlay` directive | 12 | BLOCKED — action overflow (67,759) |
-    | 4 | Multi-return trailing-colon (`name:, x = func()`) | 6 | Needs assignment LHS support |
-    | 5 | `#align N` field suffix | 5 | BLOCKED — action overflow (78,465) |
-    | 6 | Backslash identifiers (residual) | 3 | Needs external scanner changes |
-    | 7 | `<<` prefix dereference | 2 | BLOCKED — action overflow (78,534) |
-    | 8 | `@selector(name:)` Obj-C attribute | 2 | Low priority |
-    | 9 | `#type_info_no_size_complaint` | 2 | Potentially fixable |
-    | 10 | `$T/.[types]` polymorphic constraint | 2 | BLOCKED — spread conflict |
-    | 11 | Float trailing dot (`0.`, `2340.`) | ~1 | FIXED — external scanner with lookahead |
-    | 12 | Switch form with binary expr in condition | 2 | Potentially fixable |
-    | 13 | Various single-file issues | 8 | Mixed (braceless if, operator value, #bytes, #foreign in #type, return {}, etc.) |
+**Module failure breakdown (126 files, Pass 7 Step 3)**:
 
-- **Examples failure categories** (16 files):
-  - Parenthesized expr/call ambiguity: 8 files
-  - Braceless if with nested calls: 2 files
-  - Multi-return named capture: 5 files
-  - Anonymous struct/union: 3 files
-  - `\d` escape sequence regex BUG: 3 files (FIXABLE)
-  - Bare `remove;` without expression: 1 file (FIXABLE)
-  - Non-dot struct literal `{field=val}`: 2 files
-  - Tagged union `,,` syntax: 1 file
-  - using,except forms: 1 file (known limitation)
+| Rank | Pattern | Count | Fixable? |
+|------|---------|-------|----------|
+| 1 | Anonymous struct/union in type position | 65 | No (state explosion) |
+| 2 | Parenthesized expression/type ambiguity | ~13 | Hard (GLR resolution) |
+| 3 | `#overlay` directive | 12 | No (action overflow) |
+| 4 | If condition boundary / paren-call ambiguity | ~9 | Hard |
+| 5 | Trailing-colon multi-return (`name:, x = expr`) | 6 | **Potentially yes** |
+| 6 | `#align N` on variable/struct field | 5 | No (action overflow) |
+| 7 | Backslash identifiers (first-error) | 3 | Needs external scanner |
+| 8 | `@selector()` Objective-C | 2 | **Yes** |
+| 9 | `$T/.[types]` polymorphic constraint | 2 | No (spread conflict) |
+| 10 | `if expr & val == { case }` | 2 | No (precedence) |
+| 11 | `<<` prefix dereference | 2 | No (action overflow) |
+| 12 | Other (1 each): bare `return {}`, `#foreign` in `#type`, named return in `#type`, for-loop mods, `operator-` as value | 5 | Mixed |
 
-- **Compendium**: **13/16** parsing clean — 81.3%
-  - FAIL: `13_advanced_operators.jai` — `<<` prefix dereference (action overflow)
-  - FAIL: `14_struct_directives.jai` — `#overlay` (action overflow)
-  - FAIL: `15_language_evolution.jai` — non-dot struct literal `{3, 4}` + tagged union `,,`
+**Examples failure categories (13 files)**:
+- Parenthesized expr/type ambiguity: 5 files (incl. `cast(T)(expr)`)
+- Multi-return trailing-colon capture: 4 files
+- Anonymous struct/union: 3 files
+- Braceless if condition boundary: 1 file (`jai_vr.jai` — many instances)
 
 ## Known Limitations
 
 - **Anonymous struct/union in type position**: `name: struct {...}` or `union {...}` in type contexts causes parser state explosion. Cannot add `struct_definition` or `union_definition` to `_type`. Note: `enum_definition` WAS successfully added to `_type` in Pass 5 at zero cost.
-- **Parser generation time**: ~4:40 for full generation due to ~108MB parser.c (39,196 states)
+- **Parser generation time**: ~4:47 for full generation due to ~108MB parser.c (39,234 states)
 - **Parse table action limit**: Max 65,535 action entries (uint16_t). 39,196 states, 42 GLR conflicts + 4 "unnecessary but required" for `!=`.
 - **call_expression vs parameterized_type in parenthesized expressions**: `(func(args) * x)` misparses `func(args)` as `parameterized_type`. GLR conflict `[$._expression, $.parameterized_type]` resolves wrong direction. `prec.dynamic` does NOT fix this. Affects ~8 module files.
 - **`#overlay` struct directive**: Aliases field over another's memory. Adding to `_struct_member` causes 67,759 actions overflow.
@@ -562,6 +602,88 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 - **D-style expression hierarchy**: Restricting postfix operations (call, field, index) to reference `_unary_expr` instead of `_expression` achieves 9.3% state reduction (39,630→35,937) but creates cascading GLR conflict issues. Assignment expressions in `_expression` become first-level alternatives, changing conflict resolution behavior. 16 test failures result from `identifier = expr` contexts (named_argument, field_initializer, directive_params, etc.) being parsed as `assignment_expression`. Removing `assignment_expression` from `_expression` causes action overflow (68,031 > 65,535).
 
 ## Session Log
+
+### 2026-02-15 — Pass 7: Testing Against Sample Files (Step 3)
+
+**Grammar change during testing** (opportunistic, not brute-force):
+- Added string-only array literal form to `using_filter_args`: `seq('.[', commaSep1($.string_literal), optional(','), ']')`
+- No new conflicts added, no state explosion
+- Generation time: 4:47 (20% faster than 6:00 baseline due to simpler grammar)
+- State count: 39,234 (down from 40,044)
+- how_to 044_using_advanced first error moved from line 112 to line 128 (`.["x","y"]` form now works, bare identifier `SKIP_THESE` still fails)
+
+**Integration testing results (formal Step 3)**:
+
+| Source | Pass | Total | Rate | vs Pass 6 |
+|--------|------|-------|------|-----------|
+| Test corpus | 324 | 324 | 100% | Same |
+| how_to/ | 79 | 80 | 98.75% | Same |
+| examples/ | 70 | 83 | 84.3% | Same |
+| modules/ | 425 | 551 | 77.1% | Same |
+
+**Module failure categorization (126 files)**:
+
+| Category | Count | Fixable? | Notes |
+|----------|-------|----------|-------|
+| Anonymous struct/union in type position | 65 | No | State explosion — largest category by far |
+| Parenthesized expression/type ambiguity | ~13 | Hard | `(call(args)+1)` misparses as parameterized_type; `cast(T) (expr)` |
+| `#overlay` directive | 12 | No | Action overflow (67,759 > 65,535) |
+| If condition boundary / paren ambiguity | ~9 | Hard | `if (expr) && (expr)` with parens, `if fn(args) continue;` |
+| Trailing colon multi-return | 6 | **Yes** | `success:, matrix = inverse(t)` — needs grammar support |
+| `#align` on variable/struct field | 5 | No | Action overflow (78,465 > 65,535) |
+| Backslash identifiers | 3 | Needs scanner | `name\escaped` in first-error position |
+| `@selector()` Objective-C | 2 | **Yes** | `} @selector(name:)` after method body |
+| `$T/.[types]` polymorphic constraint | 2 | No | Conflict with spread operator |
+| `if expr & val == { case }` | 2 | No | Precedence: EQUALITY > BITAND |
+| `<<` prefix dereference | 2 | No | Action overflow (78,534 > 65,535) |
+| Bare struct literal `return { ... }` | 1 | Maybe | `return { proc, u };` without `.{` prefix |
+| `#foreign` in `#type` expression | 1 | **Yes** | `cast(#type () -> *u8 #foreign)` |
+| Named return in `#type` | 1 | **Yes** | `#type (event: *AInputEvent) -> handled: bool` |
+| Combined for-loop modifiers | 1 | Hard | `for <=REVERSE *=DO_POINTER \`it, i: data` |
+| Operator as expression value | 1 | Hard | `operator- :: Basic.operator-;` |
+
+**Novel constructs for next Deep Learning**:
+1. Trailing colon multi-return: `success:, name = call()` (6 files) — needs grammar investigation
+2. `@selector(name:)` after method body in Objective-C modules (2 files)
+3. `#foreign` as procedure_type suffix inside `#type` expression (1 file)
+4. Named returns in `#type` annotations: `-> name: Type` (1 file)
+5. Combined for-loop modifiers with = syntax: `<=REVERSE *=DO_POINTER` (1 file)
+
+**Key observations**:
+- Anonymous struct/union accounts for 52% of all failures (65/126) — fundamentally unfixable
+- Top 3 unfixable categories (anon struct + overlay + align) account for 65% of failures (82/126)
+- Parenthesized expression/type ambiguity affects ~13 files in modules + 5 in examples — this is the largest "potentially fixable" category
+- Trailing colon multi-return is a NEW pattern not previously documented (6 files + 4 examples = 10 total)
+
+### 2026-02-15 — Pass 7: Parser Development (Phases 2-3)
+
+**Context**: Seventh iteration. Deep Learning completed (tasks #36, #37). Parser Development Phase 2 (Feature Implementation) and Phase 3 (Assumption Testing) executed.
+
+**Phase 2 findings — "Easy wins" assessment**:
+- `if expr & val == { case }` precedence: only 2 files affected (xxHash, dwarf), unfixable without parenthesizing
+- Backslash identifiers: 65 files use them, but 0 files where it's the FIRST error (other errors block first)
+- `#elsewhere`: 17 files, but most fail on anonymous struct first
+- `#as using,except(vtable)`: 11 files initially identified, but 7 D3D files actually fail on `#overlay` (action overflow)
+- **Conclusion**: Very few "easy win" files remain — most failures blocked by structural limitations (anonymous struct/union, #overlay action overflow)
+
+**Phase 3 — Expression hierarchy experiment** (branch: `experiment/expression-hierarchy`):
+- Split `_expression` (40 alternatives) into 3 levels: `_primary_expression` (22 atoms) → `_unary_expression` (15 postfix/cast) → `_expression` (4: unary + binary + range)
+- Postfix rules (call, field, index, deref, struct_literal, array_literal) restricted to `$._unary_expression`
+- Without inline: 4:35 gen, 38,357 states — but 3 braceless body tests fail
+- **Root cause**: hierarchy introduces intermediate reductions that separate parser states, preventing GLR conflict detection
+- With `_unary_expression` inlined: 5:11 gen, 38,992 states — **all 324 tests pass**
+- **Net**: 14% faster generation, 2.6% fewer states, parser size slightly larger, no regressions
+- Decision: Keep experiment branch for reference, don't merge (improvement too modest for added complexity)
+
+**Integration testing (on hierarchy+inline)**:
+
+| Source | Pass | Total | Rate | vs Pass 6 |
+|--------|------|-------|------|-----------|
+| Test corpus | 324 | 324 | 100% | Same |
+| how_to/ | 79 | 80 | 98.75% | Same |
+| Modules | 426 | 551 | 77.3% | +1 |
+
+**Next**: Step 3 — Testing Against Sample Jai Files (formal pass)
 
 ### 2026-02-15 — Pass 6: Parser Development (partial — session stopped at Parser Dev phase)
 

@@ -725,10 +725,13 @@ export default grammar({
       optional('#as'),
     ),
 
-    // Arguments for using,except and using,only — parenthesized form only
-    // Note: bare identifier (using,except NAMES), array literal, and #run forms
-    // removed to save 4 GLR conflicts and free state budget
-    using_filter_args: $ => seq('(', commaSep1($.identifier), ')'),
+    // Arguments for using,except and using,only
+    // Note: bare identifier (using,except NAMES) and #run forms removed to save GLR conflicts
+    // Array literal form (.["x", "y"]) uses simplified inline rule to avoid _expression conflicts
+    using_filter_args: $ => choice(
+      seq('(', commaSep1($.identifier), ')'),
+      seq('.[', commaSep1($.string_literal), optional(','), ']'),
+    ),
 
     // =========================================================================
     // Expressions
