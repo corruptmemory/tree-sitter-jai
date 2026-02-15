@@ -49,9 +49,6 @@
 (return_type
   (identifier) @type)
 
-; Context type
-(context_type) @type.builtin
-
 ; Polymorphic types
 (polymorphic_type
   "$" @operator
@@ -321,6 +318,11 @@
 ; Named directive nodes (these are entire named nodes, not anonymous tokens)
 (through_directive) @keyword.directive
 (compile_time_constant) @keyword.directive
+
+; Context type override (must come after general compile_time_constant rule)
+((compile_time_constant) @type.builtin
+ (#eq? @type.builtin "#Context"))
+
 (directive_call) @keyword.directive
 (program_export_directive) @keyword.directive
 

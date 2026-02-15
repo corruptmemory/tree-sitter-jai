@@ -225,3 +225,79 @@ No-reset declaration with named counter
   (declaration
     (identifier)
     (integer_literal)))
+
+================================================================================
+Named return capture with equals
+================================================================================
+
+main :: () {
+    success=, result := get_pair();
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (declaration_name_list
+            (named_return_target
+              (identifier))
+            (identifier))
+          (call_expression
+            (identifier)
+            (argument_list)))))))
+
+================================================================================
+Named return capture with colon
+================================================================================
+
+main :: () {
+    name:, remainder := split(text);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (declaration_name_list
+            (named_return_target
+              (identifier))
+            (identifier))
+          (call_expression
+            (identifier)
+            (argument_list
+              (identifier))))))))
+
+================================================================================
+Named return capture with discard
+================================================================================
+
+main :: () {
+    _:, val := get_pair();
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (declaration_name_list
+            (named_return_target
+              (discard))
+            (identifier))
+          (call_expression
+            (identifier)
+            (argument_list)))))))

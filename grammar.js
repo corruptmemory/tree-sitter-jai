@@ -123,6 +123,9 @@ export default grammar({
     [$.procedure_definition],
     [$.binary_expression, $.unary_expression],
     [$.align_directive, $.array_literal],
+    [$._declaration_name, $.named_return_target],
+    [$.named_return_target, $._expression],
+    [$._declaration_name, $.named_return_target, $._expression],
   ],
 
   word: $ => $.identifier,
@@ -200,6 +203,12 @@ export default grammar({
       $.operator_name,
       $.backtick_identifier,
       $.discard,
+      $.named_return_target,
+    ),
+
+    named_return_target: $ => seq(
+      field('name', choice($.identifier, $.discard)),
+      field('capture', choice('=', ':')),
     ),
 
     discard: _ => '_',
@@ -374,6 +383,8 @@ export default grammar({
 
     union_definition: $ => seq(
       'union',
+      // Parameterized union: union(name_length:u32=0) { ... }
+      optional(field('parameters', $.struct_parameters)),
       // Tagged union: union tag_name: TagType { ... } (0.2.023+)
       optional(seq(
         field('tag_name', $.identifier),
@@ -538,6 +549,7 @@ export default grammar({
       $.placeholder_directive,
       $.asm_block,
       $.insert_directive,
+      $.overflow_check_block,
       $.note,
       ';',
     ),
@@ -813,8 +825,10 @@ export default grammar({
       optional(seq(',', choice('no_check', 'trunc', 'force', 'no_check,trunc'))),
       '(',
       field('type', $._type),
-      ')',
-      field('value', $._expression),
+      choice(
+        seq(')', field('value', $._expression)),
+        seq(',', field('value', $._expression), ')'),
+      ),
     )),
 
     autocast_expression: $ => prec(PREC.CAST, seq(
@@ -958,10 +972,8 @@ export default grammar({
       $.intrinsic_call,
       $.run_expression,
       $.compile_time_constant,
-      $.context_type,
+      $.enum_definition,
     ),
-
-    context_type: _ => '#Context',
 
     pointer_type: $ => prec(PREC.UNARY, seq(
       '*',
@@ -1237,7 +1249,7 @@ export default grammar({
     compile_time_constant: _ => token(choice(
       '#this', '#caller_location', '#caller_code',
       '#filepath', '#file', '#line', '#compile_time',
-      '#code,null',
+      '#code,null', '#Context',
     )),
     directive_call: $ => seq(
       choice('#exists', '#location'),
@@ -1269,6 +1281,11 @@ export default grammar({
       optional(field('features', commaSep1($.identifier))),
       $._asm_body,
     ),
+
+    overflow_check_block: $ => prec(-1, seq(
+      choice('#no_aoc', '#no_abc'),
+      $.block,
+    )),
 
     library_expression: $ => seq(
       '#library',

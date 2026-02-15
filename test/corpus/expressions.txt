@@ -110,6 +110,35 @@ main :: () {
             (identifier)))))))
 
 ================================================================================
+Cast with comma form
+================================================================================
+
+main :: () {
+    y := cast(*Type, value);
+    z := cast,no_check(int, x);
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (cast_expression
+            (pointer_type
+              (identifier))
+            (identifier)))
+        (declaration
+          (identifier)
+          (cast_expression
+            (identifier)
+            (identifier)))))))
+
+================================================================================
 Autocast expression
 ================================================================================
 

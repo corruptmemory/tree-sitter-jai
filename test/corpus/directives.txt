@@ -475,3 +475,21 @@ main :: () {
             (string_literal (string_content)))
           (load_directive
             (string_literal (string_content))))))))
+
+================================================================================
+Context type as expression
+================================================================================
+
+main :: () { x := #Context; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (compile_time_constant))))))

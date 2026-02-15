@@ -453,3 +453,27 @@ Data :: struct { buffer: [1024] int #align 64; }
             (identifier)))
         (align_directive
           (integer_literal))))))
+
+================================================================================
+Parameterized union
+================================================================================
+
+MyUnion :: union(n: u32 = 0) { data: [n] u8; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (union_definition
+      (struct_parameters
+        (struct_parameter
+          (identifier)
+          (identifier)
+          (integer_literal)))
+      (struct_body
+        (struct_field
+          (identifier)
+          (array_type
+            (identifier)
+            (identifier)))))))

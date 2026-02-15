@@ -764,3 +764,29 @@ main :: () {
             (identifier)
             (identifier)
             (identifier)))))))
+
+================================================================================
+Standalone no_aoc block
+================================================================================
+
+main :: () {
+    #no_aoc {
+        x := 1 + 2;
+    }
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (overflow_check_block
+          (block
+            (declaration
+              (identifier)
+              (binary_expression
+                (integer_literal)
+                (integer_literal)))))))))
