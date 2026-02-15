@@ -260,7 +260,7 @@ All generated files (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) 
 - **ABI 14** (no `tree-sitter.json`) only generates `src/grammar.json` — fast but useless for testing
 - Adding complex rules to `_expression` or `_type` can cause state explosion (>10 min, sometimes never completes)
 - Known state explosion: `struct_definition` or `union_definition` in `_expression`/`_type` contexts
-- **Parse table limit**: Max 65535 action entries (uint16_t index). Current grammar at STATE_COUNT=39,196 with 42 GLR conflicts + 4 "unnecessary but required" (~108MB parser.c).
+- **Parse table limit**: Max 65535 action entries (uint16_t index, HARD ABI constraint — cannot be raised). Current grammar at STATE_COUNT=39,362 with 44 GLR conflicts (~108MB parser.c). Max action index = 65,133 (402 slots remaining).
   - **Expression alternative reduction** (Phase 3): Consolidated `_expression` from 49→39 alternatives. The `token(choice(...))` technique reduced generation time from ~6 min to ~4.5 min (25% improvement). See "Expression Consolidation" section below.
   - **Conflict reduction** (Phase 3): Removed 9 conflicts (52→43) by reverting comma-less for modifiers (-5) and simplifying using_filter_args to parenthesized-only (-4). This reduced parser.c from 117MB to 103MB (12%).
   - **Pass 3 improvements**: Added backslash identifiers (external scanner, +50 states), backtick return (+12 states), `xx,trunc`/`xx,force`, `#procedure_name()`, `#elsewhere` on variables, here-string fixes. Net result: -1,171 states from Pass 2 (40,070 → 38,899).
@@ -547,7 +547,7 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 
 - **Test corpus**: 325 tests passing (9 skipped) across 11 files
 - **Highlight tests**: 4 files — 383 assertions total
-- **how_to files**: **79/80** parsing clean — 98.75% (FAIL: `044_using_advanced/main.jai` — bare identifier `using,except NAMES` form)
+- **how_to files**: **78/80** parsing clean — 97.5% (FAIL: `044_using_advanced/main.jai` — bare identifier `using,except NAMES` form; `160_type_restrictions.jai` — anonymous struct in call argument)
 - **examples**: **72/83** parsing clean — 86.7%
 - **Standard library modules**: **78.2%** parsing clean (431/551)
 - **Parser stats**: 39,362 states, 44 GLR conflicts, ~4:47 generation time
@@ -567,11 +567,16 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 | 9 | `<<` prefix dereference | ~2 | No (action overflow) |
 | 10 | Other (1 each): bare `return {}`, `#foreign` in `#type`, named return in `#type`, for-loop mods, `operator-` as value, `#type_info_no_size_complaint` | ~6 | Mixed |
 
-**Examples failure categories (11 files)**:
-- Parenthesized expr/type ambiguity: ~5 files (incl. `cast(T)(expr)`)
-- Anonymous struct/union: ~3 files
-- Braceless if condition boundary: 1 file (`jai_vr.jai` — many instances)
-- Other: 2 files
+**Examples failure categories (13 files, detailed Pass 9 analysis)**:
+
+| Category | Files | Instances | Status |
+|----------|-------|-----------|--------|
+| Parenthesized expr/type ambiguity | 5 | 7 | Known |
+| Multi-value `name:,` capture with bare `=` | 4 | 6 | **NEW** — capture_list fix only works with `:=`, not bare `=` |
+| Anonymous struct/union/enum inline | 3 | 3 | Known |
+| Multi-value assignment with `_` discard | 2 | 2 | **NEW** — `_` only in `_declaration_name_list`, not `_expression` |
+| Braceless if condition boundary | 1 | ~12 | Known (`jai_vr.jai`) |
+| Anonymous struct literal `= { field = val }` | 1 | 1 | **NEW** variant of non-dot struct literal |
 
 ## Known Limitations
 
@@ -598,8 +603,81 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 - **Tagged union `,,` syntax**: `.TAG ,, field: Type;` syntax for discriminated union value binding. New in beta 0.2.023. Not in grammar.
 - **Non-dot struct literal**: `{field = value}` without leading dot. Ambiguous with blocks — very difficult to implement.
 - **D-style expression hierarchy**: Restricting postfix operations (call, field, index) to reference `_unary_expr` instead of `_expression` achieves 9.3% state reduction (39,630→35,937) but creates cascading GLR conflict issues. Assignment expressions in `_expression` become first-level alternatives, changing conflict resolution behavior. 16 test failures result from `identifier = expr` contexts (named_argument, field_initializer, directive_params, etc.) being parsed as `assignment_expression`. Removing `assignment_expression` from `_expression` causes action overflow (68,031 > 65,535).
+- **3-level expression hierarchy** (Pass 9): `_expression` → `_postfix_expression` → `_primary_expression` achieves 3.3% state reduction (39,362→38,019, 11 fewer conflicts) but **breaks braceless body parsing**. The hierarchy eliminates GLR ambiguity between binary and unary `*`/`+`/`-` operators needed for `if x * x == 25 break;`. Moving unary ops back to `_expression` causes action overflow (70,179). No known fix exists.
+- **Restricted postfix operand** (UNTESTED): Alternative approach — keep flat `_expression` but create `_postfix_operand` rule (subset of `_expression`) referenced only by postfix operations. May achieve similar state reduction without breaking GLR ambiguity. Worth investigating in future pass.
+- **Multi-value assignment with `_` discard**: `_, x = func()` fails because `_` (`discard`) is only in `_declaration_name_list`, not in `_expression`. Fix: add `discard` to `_expression` or create `_assignment_target` rule. Found in 2 example files. Potentially easy fix.
+- **`name:,` capture with bare `=`**: `success:, view_matrix = inverse(transform)` — the Pass 8 `capture_list` fix only works with `:=` declarations, not bare `=` assignments. 4 example files affected. The capture syntax (`name:,`) with bare `=` is a different parse path than with `:=`.
 
 ## Session Log
+
+### 2026-02-15 — Pass 9: Parser Development (3-Level Expression Hierarchy Experiment)
+
+**Goal**: Implement Zig/D-style 3-level expression hierarchy (`_expression` → `_postfix_expression` → `_primary_expression`) to reduce state count and create action headroom.
+
+**Implementation**:
+- Split flat `_expression` (40 alternatives) into 3 levels:
+  - `_expression`: 6 alternatives (binary, ifx, lambda, range, insert, + fallthrough to postfix)
+  - `_postfix_expression`: 12 alternatives (call, field, index, deref, struct_literal, array_literal, unary, cast, autocast, etc.)
+  - `_primary_expression`: 22 alternatives (identifier, literals, parenthesized, procedure, types, etc.)
+- Changed all postfix operands from `$._expression` → `$._postfix_expression`
+- Changed unary/cast/autocast operands from `$._expression` → `$._postfix_expression`
+
+**Results**:
+- **States**: 38,019 (down 3.3% from 39,362)
+- **Generation time**: 4:46 (similar)
+- **Conflicts**: Reduced from 44 to 33 (11 fewer)
+- **Parser size**: 107MB (down from ~108MB)
+- **Test corpus**: 322/325 passing (3 new skips — braceless body tests)
+
+**Critical failure — braceless body parsing**:
+- `if x * x == 25  break;` misparses: condition=`x`, body=`*x == 25 break;` (treats `*` as unary/pointer_type)
+- Root cause: The hierarchy eliminates the GLR ambiguity that braceless body parsing requires. In the flat grammar, `[$.binary_expression, $.unary_expression]` conflict allows both `binary *` and `unary *` interpretations. In the hierarchy, `*` at the `_postfix_expression` level resolves deterministically to `unary_expression` before `_expression` can consider `binary_expression`.
+- **Attempted fix 1**: Move `unary_expression` back to `_expression` → ACTION OVERFLOW (70,179 > 65,535)
+- **Attempted fix 2**: `prec(-1, $._postfix_expression)` in `_expression` → No effect; conflict resolves at `_postfix_expression` level before reaching `_expression`
+- **Attempted fix 3**: Move `pointer_type` to `_primary_expression` → Same issue; `unary_expression(*)` at postfix level still wins
+
+**how_to regressions**: 1 actual regression (019_looping.jai — braceless body `if x * x == 25 break;`). 2 other failures (044_using_advanced, 160_type_restrictions) were pre-existing on baseline (78/80, not 79/80 as previously reported).
+
+**Conclusion**: Hierarchy REVERTED. The 3-level hierarchy is fundamentally incompatible with braceless body parsing as currently implemented. Braceless bodies require GLR ambiguity between binary and unary operators at the same expression level, which the hierarchy eliminates by design. The only path forward would be to eliminate braceless body support (unacceptable — used heavily in Jai) or find a way to inject GLR ambiguity across hierarchy levels (no known technique exists in tree-sitter).
+
+**Alternative approach for future investigation**: Keep the flat `_expression` rule but create a restricted `_postfix_operand` rule that ONLY postfix operations reference. This preserves all GLR conflicts at the `_expression` level while preventing postfix chains from referencing the full 40-alternative `_expression`. Estimated impact: similar state reduction without breaking braceless bodies.
+
+**Process retrospective**:
+- The hierarchy experiment consumed ~2h of the 3h budget (with Deep Learning from prior conversation taking ~1h)
+- Conflict resolution was highly iterative (10+ generate-fix cycles at ~5 min each)
+- Key learning: prototype hierarchy changes with a MINIMAL grammar first (remove braceless bodies, test, then add back) rather than applying to the full grammar and debugging
+- The how_to count discrepancy (79/80 vs actual 78/80) should have been caught earlier — always verify baseline numbers before starting experiments
+
+### 2026-02-15 — Pass 9: Deep Learning Tree-Sitter Grammar
+
+**Focus**: Action reduction strategies, anonymous struct/union in type position, expression hierarchy feasibility.
+
+**Key findings**:
+
+1. **Per-rule state profiling** (`--report-states-for-rule -`):
+   - 6 postfix operations each consume ~8,000 states (call: 7,794, field: 7,811, index: 7,952, deref: 8,774, struct_literal: 8,089, array_literal: 8,059)
+   - All because they reference `$._expression` (40 alts) for their object/operand
+   - In Zig (3-level hierarchy), equivalent rules consume only ~400 states each (20x less)
+   - binary_expression is #1 at 9,559 states (must reference `$._expression` on both sides — cannot be optimized without D-style approach)
+
+2. **Action budget verified**: Max action index = 65,133. Remaining: 402 slots (NOT 56 as previously believed, but still very tight).
+
+3. **65,535 limit is HARD ABI constraint**: Investigated all paths — `uint16_t` baked into runtime C API (`ts_parse_table`, `ts_small_parse_table`, `ts_language_lookup`). No LARGE_TABLE_MODE. No workaround possible. Only solution: reduce unique action entries.
+
+4. **Cross-grammar anonymous struct analysis**:
+   - C, Go, Odin: struct in `_type` but NOT in `_expression` — works with simple expression models
+   - Zig: struct in `primary_type_expression` (bottom of 3-level hierarchy) — works because hierarchy limits state fan-out
+   - D, Rust: struct only in declarations, not types — same limitation as Jai
+   - Jai cannot add struct to `_type` without hierarchy restructuring
+
+5. **Expression hierarchy is the CONFIRMED path forward**:
+   - Zig: 1,836 states with struct/enum/union in expression hierarchy, 6 conflicts
+   - D: 8,061 states with 42 conflicts (same as Jai), 3-level hierarchy
+   - Expected Jai result: 10,000-15,000 states, 15,000-30,000 action entries
+   - Would create 35,000-50,000 action entry headroom — enough for ALL blocked features
+
+**Skill materials updated**:
+- `~/.claude/skills/tree-sitter-grammar/references/cheatsheet.md` — Added per-rule profiling data, anonymous struct cross-grammar analysis, action budget verification, revised implementation plan with D/Zig model comparison
 
 ### 2026-02-15 — Pass 8: Full Cycle
 
@@ -1449,3 +1527,86 @@ Cloned repo is 0.27.0 (vs 0.26.5 installed). Same ABI 15, same `u16::MAX` action
 5. **Dotted struct literal fields**: Concentrated in a single Android module (`manifest.jai`) that wasn't in our scanning path. The `how_to/007_struct_literals.jai` shows indexed `values[1]=7` but not dotted `field.subfield=val`.
 
 **Mitigation for future passes**: Systematically grep for ALL directive patterns, ALL cast forms, and ALL remove/break/continue forms at the start of each deep learning pass. Don't assume how_to files are comprehensive for syntax variants — they often show only the most common forms.
+
+### 2026-02-15 — Pass 9: Deep Learning - Jai Language
+
+**Parser test results** (using existing grammar, no changes):
+- **how_to files**: 54/56 passing (2 new failures: `044_using_advanced/main.jai` bare `using,except ID`, `160_type_restrictions.jai` anonymous struct in type arg)
+- **Standard library modules**: 431/551 (78.2%), up from 359/551 (65.2%) — likely due to prior grammar improvements taking effect
+- **Examples**: 12 failures identified
+
+**Novel constructs discovered**:
+
+1. **Bare anonymous struct/union members (MAJOR DISCOVERY)**:
+   - Syntax: `struct { ... }` or `union { ... }` inside a parent struct/union with NO field name and NO trailing semicolon
+   - Distinct from named anonymous types (`field: struct { ... };`)
+   - 196 uses across 65+ files — **single largest failure category**
+   - Source: `modules/Windows.jai:63` — `LARGE_INTEGER :: union { struct { LowPart: u32; HighPart: s32; } QuadPart: s64; }`
+   - The inner struct fields are "inlined" into the parent (C anonymous struct/union semantics)
+
+2. **Backslash identifier whitespace continuation (DISCOVERY)**:
+   - Form 2: `name\      _continuation` — backslash followed by arbitrary whitespace
+   - Previously only Form 1 (`name\_part`) was documented
+   - Source: `modules/Basic/Apollo_Time.jai:260` — `month\      _starting_at_0 : u8;`
+   - Used for column alignment in formatted code
+   - 136 total uses across 33 files
+
+3. **Systemic parameterized_type vs call_expression ambiguity (DISCOVERY)**:
+   - `cast(Type) (expr)` — the `(expr)` after cast gets misparsed as `parameterized_type` instead of `call_expression`
+   - Root cause: GLR `[$._expression, $._type]` conflict resolves ambiguously
+   - Affects 55+ module files systemically
+   - Not a missing-construct issue but a conflict-resolution quality issue
+
+4. **`_, var = func()` discard-in-assignment** (minor):
+   - `_` as positional discard in multi-assignment LHS
+   - 2 uses: `examples/codex_view/src/draw_live_allocations.jai:795`
+   - Straightforward extension to assignment rule
+
+5. **`#entry_point` procedure modifier** (minor):
+   - `proc :: () #entry_point;` — marks runtime entry point
+   - Only 1 use: `modules/Runtime_Support.jai:441`
+   - Internal/runtime-only, low priority
+
+6. **`for *=EXPR` modifier** (minor):
+   - `for *=DO_POINTER array { }` — compile-time pointer iteration flag
+   - 2 uses: `modules/Bucket_Array.jai:135`, `how_to/730_for_expansions.jai:385`
+
+7. **if-case with bitwise AND** (edge case):
+   - `if expr & N == { case }` — `==` has higher precedence than `&` in Jai
+   - 2 uses — this is a semantic precedence issue, not a grammar issue
+
+**Investigation results for Pass 8 targets**:
+- `cast,modifier` forms: 3 modifiers exist (no_check: 139 uses, trunc: 93 uses, force: 11 uses). Already in grammar.
+- `for *=EXPR`: Only 2 uses, minor priority
+- `operator as value`: Only 1 use (`modules/Thread/module.jai:69`)
+- `#elsewhere`: Already partially in grammar (~30 files)
+- Anonymous struct/union: Split into TWO distinct patterns — named (`field: struct {}`) vs bare (`struct {}` no name) — bare form is the missing one
+- `#overlay`: Still action overflow (67,759), no workaround found
+- Backslash identifiers: Enhanced understanding with whitespace continuation form
+
+**Failure categorization** (120 module failures by root cause):
+| Category | Files | Implementable? |
+|----------|-------|----------------|
+| Bare anonymous struct/union member | 65+ | Medium — new `_struct_member` alt |
+| parameterized_type ambiguity | 55+ | Hard — GLR conflict quality |
+| #overlay | 13 | No — action overflow |
+| Backslash identifiers | 33 total (3 first error) | Medium — external scanner |
+| #align field suffix | 5 first error | No — action overflow |
+| << prefix deref | ~50 uses | No — action overflow, deprecated |
+| operator as value | 1 | Medium — restructure |
+| for *=EXPR | 1 | Easy |
+| Non-dot struct literal | 1 | Hard — block ambiguity |
+
+**Root cause: why bare anonymous struct/union was missed in prior passes**:
+Prior passes focused on `struct_definition` and `union_definition` as TYPE-LEVEL constructs (named types) or NAMED anonymous types (`field: struct { ... }`). The BARE form (no field name, no semicolon) was conflated with the named form. The key syntactic difference -- absence of field name and trailing semicolon -- was not recognized as a distinct grammar construct. This is a Jai-specific feature matching C's anonymous struct/union member semantics, primarily used in C binding modules (Windows.jai, POSIX bindings, etc.).
+
+**Skill documents updated**:
+- `~/.claude/skills/jai-language/references/cheatsheet.md` — Pass 9 timestamp, backslash whitespace form, bare anonymous struct/union member documentation, #entry_point, reorganized Tree-Sitter Grammar Issues table into Category A (unfixable) and Category B (implementable)
+- `~/.claude/skills/jai-language/compendium/18_elsewhere_and_backslash.jai` — Expanded backslash section with whitespace continuation details
+- `~/.claude/skills/jai-language/compendium/19_pass9_novel_constructs.jai` — New, compilation-verified, covers bare anonymous struct/union, for *=EXPR, #entry_point, _, discard-assign, backslash whitespace
+
+**Priority recommendation for Parser Development**:
+1. **Bare anonymous struct/union member** (65+ files) — highest impact, likely implementable as new `_struct_member` alternative
+2. **Function-call cast** (144 uses) — easy grammar extension
+3. **Backslash identifiers** (33 files) — external scanner, medium effort
+4. **parameterized_type ambiguity** (55+ files) — hardest but highest systemic impact
