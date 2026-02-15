@@ -471,21 +471,32 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 
 - **Test corpus**: 307 tests passing (9 skipped) across 11 files: advanced_features, control_flow, declarations, directives, enums, expressions, milestones, modules_and_imports, procedures, structs, types
 - **Highlight tests**: 4 files — basics.jai (38), advanced.jai (27), milestones.jai (57), comprehensive.jai (261) — **383 assertions total**
-- **how_to files**: **79/80** parsing clean — 98.75% (80 total files found via recursive scan)
+- **how_to files**: **78/80** parsing clean — 97.5% (80 total files found via recursive scan)
+  - FAIL: `044_using_advanced/main.jai` — `using,except .["x","y","z"]` array literal form (known limitation, removed to save 4 conflicts)
   - FAIL: `160_type_restrictions.jai` — `Blentity(struct {...})` anonymous struct in type arg (state explosion, blocked)
 - **examples**: **61/83** parsing clean — 73.5%
 - **Standard library modules**: **70.8%** parsing clean (390/551)
-  - Top remaining error patterns (by file count):
-    1. Anonymous `union { }` inline (~28) — state explosion (blocked)
-    2. Anonymous `struct { }` inline (~23) — state explosion (blocked)
-    3. Anonymous `enum { }` / `enum_flags { }` inline (~15) — state explosion (blocked)
-    4. Parenthesized call/type ambiguity (~14) — parser limitation
-    5. `#overlay` directive (~12) — action overflow (67,759 > 65,535)
-    6. Named return target destructuring `name=,` (~7) — not in grammar
-    7. `cast(Type, value)` comma syntax (~7) — not in grammar
-    8. `#align N` declaration suffix (~5) — action overflow (78,465 > 65,535)
-    9. `#Context` as type (~3) — not in grammar
-    10. `#no_aoc` as standalone block (~2) — not in grammar
+  - Comprehensive categorization of all 161 failing files (Pass 3 testing):
+
+    | Rank | Pattern | Files | Status |
+    |------|---------|-------|--------|
+    | 1 | Anonymous `union { }` inline | 32 | BLOCKED — state explosion |
+    | 2 | Anonymous `enum { }` / `enum_flags { }` inline | 26 | BLOCKED — state explosion |
+    | 3 | Anonymous `struct { }` inline | 24 | BLOCKED — state explosion |
+    | 4 | Parenthesized call/type ambiguity | 16 | Parser limitation |
+    | 5 | Named return target `name=,` | 14 | Not in grammar |
+    | 6 | `#overlay` directive | 11 | BLOCKED — action overflow (67,759) |
+    | 7 | `cast(Type, value)` comma syntax | 9 | Not in grammar |
+    | 8 | `#Context` as type | 3 | Not in grammar |
+    | 9 | `#align N` declaration suffix | 3 | BLOCKED — action overflow (78,465) |
+    | 10 | `#no_aoc` as standalone block | 2 | Not in grammar |
+    | 11 | Backslash identifiers (residual) | 2 | External scanner edge cases |
+    | 12 | Novel constructs (15 patterns) | 19 | See session log |
+
+- **Compendium**: **12/15** parsing clean — 80%
+  - FAIL: `13_advanced_operators.jai` — `<<` prefix dereference (deprecated in 0.2.022)
+  - FAIL: `14_struct_directives.jai` — `#overlay` (action overflow)
+  - FAIL: `15_language_evolution.jai` — non-dot struct literal `{3, 4}` in expression
 
 ## Known Limitations
 
@@ -501,8 +512,91 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 - **using,except bare identifier form**: `using,except NAMES` (bare identifier) removed to save 4 GLR conflicts. Only parenthesized form `using,except(x,y,z)` supported.
 - **`cast(Type, value)` comma syntax**: Comma-separated cast form. Not yet in grammar.
 - **Named return target destructuring**: `name=, output := func()` — targets specific named returns. Not yet in grammar.
+- **`//` in string literals**: Tree-sitter's lexer interprets `//` inside double-quoted strings as line comments, causing cascading parse errors (e.g., `"path//"`, `"// comment text\n"`). Affects ~2 module files.
+- **Trailing dot float literals**: `0.` and `2340.` (no digits after decimal) cannot be added — lexer would greedily consume `0.` as float, breaking `0..10` range expressions.
+- **`#if expr then stmt`**: Single-line form of static `#if` with `then` keyword (distinct from `#ifx`). Not yet in grammar.
+- **`#add_context :: constant`**: Constant binding form of `#add_context`. Grammar only supports `:` and `:=`. Not yet in grammar.
+- **Named returns in `#type` procedure types**: `#type (x: int) -> result: int, ok: bool` — named returns in procedure type signatures. Not yet in grammar.
 
 ## Session Log
+
+### 2026-02-15 — Testing Against Sample Jai Files (Pass 3, Step 3)
+
+**Context**: Final step of the third iteration of the three-step cycle. Parser includes all Pass 3 changes: backslash identifiers (external scanner), `xx,trunc`/`xx,force`, `#procedure_name()`, `#elsewhere` on variable decls, backtick return, here-string fixes. Testing all Jai source against updated parser.
+
+**Results summary**:
+
+| Source | Pass | Total | Rate | Change vs Pass 2 |
+|--------|------|-------|------|-------------------|
+| how_to/ (recursive) | 78 | 80 | 97.5% | +0 |
+| examples/ (recursive) | 61 | 83 | 73.5% | +7 |
+| modules/ (recursive) | 390 | 551 | 70.8% | +31 |
+| compendium/ | 12 | 15 | 80.0% | +1 |
+| Test corpus | 307 | 316 | 97.2% | +3 |
+| Highlight assertions | 383 | 383 | 100% | +0 |
+
+**Comprehensive error categorization** (all 161 failing module files accounted for):
+
+| Pattern | Files | Fixable? | Notes |
+|---------|-------|----------|-------|
+| Anonymous `union { }` inline | 32 | BLOCKED | State explosion |
+| Anonymous `enum { }` / `enum_flags { }` inline | 26 | BLOCKED | State explosion |
+| Anonymous `struct { }` inline | 24 | BLOCKED | State explosion |
+| Parenthesized call/type ambiguity | 16 | Parser limitation | `cast(Type)(expr)`, `(fn() op expr)` in conditions |
+| Named return target `name=,` | 14 | Grammar addition | `success=, output := func()` |
+| `#overlay` directive | 11 | BLOCKED | Action overflow (67,759 > 65,535) |
+| `cast(Type, value)` comma syntax | 9 | Grammar addition | Comma-separated cast |
+| `#Context` as type | 3 | Grammar addition | Context type reference |
+| `#align N` declaration suffix | 3 | BLOCKED | Action overflow (78,465 > 65,535) |
+| `#no_aoc` as standalone block | 2 | Grammar addition | Block form of loop directive |
+| Backslash identifiers (residual) | 2 | Scanner edge cases | Edge cases not caught by scanner |
+| Novel constructs | 19 | Mixed | 15 distinct patterns, see below |
+| **Total** | **161** | | |
+
+**Novel constructs discovered (15 distinct patterns)**:
+
+| # | Construct | Files | In Cheatsheet? | Grammar Impact |
+|---|-----------|-------|----------------|----------------|
+| 1 | `//` in string literals parsed as comments | 2 | N/A (bug) | Tree-sitter lexer issue |
+| 2 | Trailing dot float `0.` / `2340.` | 1 | Now added | Unfixable (breaks range `0..10`) |
+| 3 | `#if expr then stmt` single-line form | 1 | Now added | Grammar addition needed |
+| 4 | `#add_context :: constant` binding | 1 | Now added | Grammar addition needed |
+| 5 | `@selector(name:)` annotation | 1 | Already present | Grammar addition (low priority) |
+| 6 | Bare struct literal `return { }` | 1 | Already present | Already handled |
+| 7 | `for *=DO_POINTER` modifier | 1 | Already present | Already handled |
+| 8 | Parametric `union(params)` | 1 | Already present | Grammar addition (low priority) |
+| 9 | `<<` prefix dereference | 2 | Already present | DEPRECATED in 0.2.022 |
+| 10 | `$T/.[types]` polymorphic constraint | 2 | Already present | BLOCKED (spread conflict) |
+| 11 | Named returns in `#type` proc types | 1 | Now added | Grammar addition needed |
+| 12 | `operator-` as expression value | 1 | Already present | BLOCKED (grammar restructuring) |
+| 13 | Binary expr in `if x & 15 == {` case form | 1 | N/A (existing) | Operator precedence issue |
+| 14 | `#if #run condition` | 1 | Already present | Parenthesized ambiguity |
+| 15 | `cast(#type proc #foreign)` complex type | 1 | Now added | Grammar addition (low priority) |
+
+**Root cause analysis — why 5 novel constructs escaped Deep Learning**:
+
+1. **`//` in string literals**: This is a tree-sitter lexer-level issue, not a Jai language construct. The lexer greedily matches `//` as a line comment token even inside string literals. Not discoverable by reading Jai source — only visible when parsing fails.
+
+2. **Trailing dot float `0.`**: The cheatsheet documented `3.14` and scientific notation but not the edge case of no digits after decimal point. Jai accepts `0.` as a valid float but our `float_literal` regex requires digits after the dot. Cannot be fixed because `0.` would break `0..10` range expressions (lexer greedy match).
+
+3. **`#if expr then stmt`**: The cheatsheet documents `#ifx ... then ... else ...` but not `#if ... then ...` as a single-line static if. The `then` keyword in conditional `#if` context was not covered. Found only in 1 module file.
+
+4. **`#add_context :: constant`**: The cheatsheet documented `:`, `:=`, and `#as using` forms but missed the `::` constant binding form. Only 1 occurrence found in modules.
+
+5. **Named returns in `#type`**: The cheatsheet documented named returns in procedure declarations but not in `#type` procedure type expressions. The concept extends logically but was not explicitly catalogued for `#type` contexts.
+
+**Corrective actions for next Deep Learning pass**:
+- **Check ALL declaration binding forms** (`:`, `:=`, `::`) for every directive that takes a declaration (e.g., `#add_context`)
+- **Check `#type` proc types** for ALL features supported in procedure declarations (named returns, modifiers, etc.)
+- **Grep for `then` keyword** across distribution to find all contexts where it's valid
+- **Test edge cases of number literals** (trailing dot, leading dot, etc.)
+- **Investigate `//` in string literals** as a tree-sitter grammar issue — may need external scanner or token priority adjustment
+
+**Potential improvement analysis**:
+- ~82 files BLOCKED by structural limits (anon types: 82, #overlay: 11, #align: 3, minus overlaps)
+- ~29 files fixable with grammar additions (named returns: 14, cast comma: 9, #Context: 3, #no_aoc: 2, scanner edge: 2, minus overlaps)
+- ~19 files with novel constructs (mixed fixability)
+- Theoretical ceiling if ALL fixable patterns implemented: ~420-430/551 (~77-78%)
 
 ### 2026-02-15 — Parser Development Pass 3: Phase 1 + Phase 2
 
@@ -537,7 +631,7 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 
 | Source | Pass | Total | Rate | Change |
 |--------|------|-------|------|--------|
-| how_to/ | 79 | 80 | 98.75% | +1 |
+| how_to/ | 78 | 80 | 97.5% | +0 |
 | examples/ | 61 | 83 | 73.5% | +7 |
 | modules/ | 390 | 551 | 70.8% | +31 |
 | Test corpus | 307 | 316 | 97.2% | +3 |
