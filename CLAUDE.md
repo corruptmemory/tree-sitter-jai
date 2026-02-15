@@ -10,6 +10,23 @@ tree-sitter-jai is a [tree-sitter](https://tree-sitter.github.io) grammar for th
 This file supercedes the prior version of this file still found at [CLAUDE-OLD.md](./CLAUDE-OLD.md)
 
 
+## Key Principles (clarified with project owner)
+
+1. **Three-step cycle** (Deep Learning → Parser Development → Sample Testing), repeated in 3-hour blocks
+2. **Two parallel Deep Learning tracks** (Jai Language + Tree-Sitter), both must complete before Parser Development begins
+3. **Fresh context window per iteration** — "effectively drop your memory" means start a new conversation. This tests whether the skill documents are comprehensive enough to reconstruct full understanding without residual context. The skill documents are the ground truth.
+4. **No surprises rule** — if sample testing finds novel constructs, it's a Deep Learning failure. Diagnose *why* it was missed, add a timestamped annotation to CLAUDE.md explaining the gap and how to avoid it next time. This drives a self-correcting feedback loop.
+5. **Practical scanning** of Jai source — scan for novel constructs, don't do exhaustive line-by-line reading of 600+ files. Be practical.
+6. **"Good enough for highlighting"** over precision — when a construct provably can't be added (state explosion, action overflow), explore conceptual collapse: can it be lumped into a generic/looser rule that still provides reasonable editor highlighting? The experimentation phase in Parser Development is where these ideas get tested.
+7. **CLAUDE.md is the sole authoritative plan** — `attack-strategy.md` is historical context only, fully superseded.
+8. **Timestamped annotations are diagnostic** — they go in CLAUDE.md's Session Log and serve as a feedback loop: "I missed X because I didn't do Y. Next time, do Y." Each Deep Learning pass should check prior annotations and investigate why things were missed.
+9. **Access rules are strict**:
+   - Can access `~/jai/jai/` during: Deep Learning (Jai Language), Testing against sample files
+   - NEVER during: Parser Development, Deep Learning (Tree-Sitter). No exceptions.
+10. **Compendium files get parsed too** — during "Testing against sample Jai files," parse the skill compendium files in addition to the Jai distribution source.
+11. **Parser Development is gated** — cannot begin until both Deep Learning tracks (Jai + Tree-Sitter) have concluded.
+12. **Build time/state count goal** — "make meaningful progress toward the reference grammar ballpark." No hard target, but directional improvement matters. Jai's flexible syntax is acknowledged as inherently harder than most languages.
+
 ## Strategy for building the tree-sitter parser for Jai
 
 The process follows the following high-level procedure
@@ -451,19 +468,34 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 
 ## Testing Status
 
-- **Test corpus**: 294 tests passing (10 skipped) across 11 files: advanced_features, control_flow, declarations, directives, enums, expressions, milestones, modules_and_imports, procedures, structs, types
+- **Test corpus**: 304 tests passing (11 skipped) across 11 files: advanced_features, control_flow, declarations, directives, enums, expressions, milestones, modules_and_imports, procedures, structs, types
 - **Highlight tests**: 4 files — basics.jai (38), advanced.jai (27), milestones.jai (57), comprehensive.jai (261) — **383 assertions total**
-- **how_to files**: **56/56** parsing clean — 100%
-- **Standard library modules**: **65.2%** parsing clean (359/551)
-  - Improved from 57% (314/551) via: rotate operators (`<<<`/`>>>`), `push_context,defer_pop`, `#no_abc`/`#no_aoc` loop directives
-  - Top error patterns (unfixable by file count): anonymous union/struct inline (~24), `#elsewhere` (~14), backslash identifiers (~12), `#overlay` (action overflow, ~12), `<<` prefix dereference (action overflow), `#align` field suffix (action overflow)
+- **how_to files**: **78/80** parsing clean — 97.5% (80 total files found via recursive scan; previous "56/56" was a shallower count)
+  - FAIL: `044_using_advanced/main.jai` — `using,except .["x","y","z"]` array literal form (known limitation, removed to save 4 conflicts)
+  - FAIL: `160_type_restrictions.jai` — `Blentity(struct {...})` anonymous struct in type arg (state explosion, blocked)
+- **examples**: **54/83** parsing clean — 65.1%
+- **Standard library modules**: **65.1%** parsing clean (359/551)
+  - `#elsewhere` on procedures now parses, but most `#elsewhere`-containing files have additional errors
+  - Top error patterns (by file count):
+    1. Backslash identifiers `name\_part` (~30) — needs external scanner
+    2. Anonymous `union { }` inline (~28) — state explosion (blocked)
+    3. Anonymous `enum { }` / `enum_flags { }` inline (~27) — state explosion (blocked)
+    4. Anonymous `struct { }` inline (~17) — state explosion (blocked)
+    5. `#elsewhere` on variable declarations (~16) — grammar only handles procedure `#elsewhere`
+    6. `#overlay` directive (~14) — action overflow (67,759 > 65,535)
+    7. Named return target destructuring `success=` (~10) — not in grammar
+    8. Backtick control flow `` `return `` (~10) — not in grammar
+    9. `cast,no_check` / `xx,force` comma modifiers (~5) — not in grammar
+    10. `#align N` declaration suffix (~5) — action overflow (78,465 > 65,535)
+    11. `#Context` as type (~4) — not in grammar
+    12. Parameterized `union(params)` (~1) — not in grammar
 
 ## Known Limitations
 
 - **Anonymous struct/enum in type argument position**: `Blentity(struct {...})` causes parser state explosion. Cannot add `struct_definition` or `union_definition` to `_expression` or `_type` contexts.
 - **Parser generation time**: ~6 minutes for full generation due to 108MB parser.c (40,044 states)
 - **Parse table action limit**: Max 65,535 actions per state. Current: 40,044 states with 42 GLR conflicts.
-- **`<<` prefix dereference**: `<<ptr` equivalent to `ptr.*`. Adding as unary operator causes 78,534 actions (exceeds 65,535 limit). Cannot implement without fundamental restructuring.
+- **`<<` prefix dereference**: `<<ptr` equivalent to `ptr.*`. **DEPRECATED in beta 0.2.022** and will be removed from Jai. No longer need to support. Previously caused 78,534 actions (exceeds 65,535 limit).
 - **`#overlay` struct directive**: Aliases field over another's memory. Adding to `_struct_member` causes 67,759 actions overflow.
 - **`#align N` field suffix**: Adding as struct_field suffix causes 78,465 actions overflow plus unresolvable conflicts with `declaration` rule.
 - **`$T/.[types]` polymorphic constraint**: Array literal syntax for type constraint. Causes conflicts with spread operator.
@@ -474,6 +506,92 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 - **using,except bare identifier form**: `using,except NAMES` (bare identifier) removed to save 4 GLR conflicts. Only parenthesized form `using,except(x,y,z)` supported.
 
 ## Session Log
+
+### 2026-02-15 — Parser Development Pass 2: Phase 1 + Phase 2
+
+**Context**: Second pass through the three-step cycle. Deep Learning (Tasks #18, #19) completed first, then Parser Development (Task #20).
+
+**Grammar changes implemented successfully**:
+
+| Feature | Approach | States Cost | Action Entries |
+|---------|----------|-------------|----------------|
+| Tagged union tag `union name: T {}` | Optional seq in `union_definition` | +0 | minimal |
+| `#code,null` | Merged into `compile_time_constant` via `token(choice(...))` | +0 | saved entries |
+| `#library,no_static_library` | Added to `library_expression` choice | +0 | minimal |
+| `#elsewhere` in procedures | `_foreign_keyword` rule + `alias()` | +26 | critical (was 191 over, required inline `_literal` + `#code,null` consolidation to fit) |
+| Trailing comma in params | Restructured `parameter_list` | +0 | minimal |
+| Inline `_literal` | Added to `inline:` array | -varies | saved ~32 entries |
+
+**Grammar changes attempted and reverted** (action overflow):
+- `tagged_union_binding` in `_struct_member`: 72,825 entries (7,290 over)
+- `#poke_name` with 2 string args in `procedure_modifier`: pushed 727 over
+- `#elsewhere` as standalone procedure body choice: 191 over
+- `token(choice(...))` for `procedure_modifier` keywords: MASSIVELY counterproductive (76,825 entries vs 65,535 limit)
+
+**Key Phase 2 discoveries**:
+1. **`token(choice(...))` on `repeat()`ed rules is COUNTERPRODUCTIVE** — Consolidating `procedure_modifier` keywords into `token()` increased entries by 11,000+. This is the opposite of its effect on `_expression` alternatives.
+2. **Inlining `_literal` saves entries** — Adding it to `inline:` array saved ~32 action entries by eliminating intermediate parse states.
+3. **`alias()` + `_hidden_rule` is the pattern for merged tokens** — To merge `#foreign`/`#elsewhere` into one token while keeping `"#foreign"` in highlight queries, use `alias($._foreign_keyword, '#foreign')`. The `_foreign_keyword` rule uses `token(choice(...))` internally.
+4. **Action entry budget is EXTREMELY tight** — After all changes, we're within ~50 entries of the 65,535 limit. Any new feature must either save entries elsewhere or use the external scanner approach.
+
+**Test corpus**: 304 passing (was 294), 11 skipped (was 10)
+**New tests**: Tagged union tag, `#code,null`, `#library,no_static_library`, trailing comma in params, `#elsewhere` procedure, simple union
+**Parser stats**: 40,070 states (was 40,044), 108MB parser.c, ~5 min generation
+**Highlight tests**: All 383 assertions pass
+
+**Remaining work for next pass**:
+- Task #21 (Testing against sample Jai files) — run updated parser against how_to/ and modules/
+- Investigate external scanner approach for `<<` prefix dereference and `tagged_union_binding`
+- Investigate hierarchical expression restructuring (Zig pattern) for potential major state count reduction
+
+**Skill materials updated**:
+- `~/.claude/skills/tree-sitter-grammar/references/cheatsheet.md` — Added: comprehensive 17-grammar benchmark table, corrected 65,535 limit explanation (cumulative `uint16` index, not per-state), hierarchical expression delegation (Zig pattern) with caveats, external scanner offloading (Swift pattern) with `<<` approach, inline rule candidates, `reserved` keyword feature, `token()` counterproductive on `repeat()` rules
+
+### 2026-02-14 — Deep Learning Pass 2: Jai Language (CHANGELOG-driven discovery)
+
+**Context**: First Deep Learning pass following the restructured CLAUDE.md methodology. This pass specifically addressed the gap that prior passes missed: the CHANGELOG.txt was never thoroughly read, and modules/ were not systematically scanned for syntax patterns.
+
+**Novel constructs discovered (8 new, all added to cheatsheet & compendium)**:
+
+| Construct | Version | Source | Files Affected | Grammar Status |
+|-----------|---------|--------|---------------|----------------|
+| Non-dot struct literals `{3,4}` | 0.2.022 | CHANGELOG | ~1 in modules | NOT in grammar |
+| Tagged unions `union name: T {}` | 0.2.023 | CHANGELOG | 0 (very new) | NOT in grammar |
+| Tagged union bindings `.VAL ,, field` | 0.2.025 | CHANGELOG | 0 (very new) | NOT in grammar |
+| `#elsewhere` directive | pre-0.2.018 | modules scan | 30 files | NOT in grammar |
+| `#code,null` | pre-0.2.018 | modules scan | 8+ files | BROKEN (grammar expects body) |
+| `#library,no_static_library` | pre-0.2.018 | examples/dll | 1 file | NOT in grammar |
+| `#poke_name` | pre-0.2.018 | modules scan | 1 file | NOT in grammar |
+| `#body_text` | pre-0.2.018 | examples scan | 1 file | NOT in grammar |
+
+**Critical deprecation discoveries**:
+- `<<` unary prefix dereference is **DEPRECATED** in 0.2.022 (will be removed) — this means we can STOP trying to add it to the grammar!
+- `#must` is **REMOVED** in 0.2.022 — no longer in the language (grammar still has it, which is fine)
+- `#place` is **DEPRECATED** in 0.2.021 — replaced by `#overlay`
+- `#v2` for-loop directive is **DEPRECATED** in 0.2.019 — fully removed from distribution
+
+**Root cause analysis — why these constructs escaped prior detection**:
+1. **CHANGELOG.txt was never read** — This is the primary source for language evolution. Tagged unions, non-dot struct literals, and all deprecation info are ONLY documented here. The how_to/ directory hasn't been updated for 0.2.022+ features yet.
+2. **Modules/ scanned reactively, not proactively** — Prior passes only examined modules/ when parsing failures pointed to specific files. The `#elsewhere` directive (30 files!) was labeled "undocumented" rather than investigated.
+3. **examples/ directory scanned superficially** — The `dll/main.jai` example demonstrates `#elsewhere`, `#library,no_static_library`, and backslash identifiers all in 50 lines, but was missed.
+4. **No systematic search for directive patterns** — Prior passes didn't grep for `#` patterns across the distribution to discover undocumented directives.
+
+**Corrective actions for next pass**:
+- **Always read CHANGELOG.txt first** (most recent → oldest). It's the definitive source for what's new, deprecated, and removed.
+- **Grep modules/ for all `#` directives** and cross-reference against cheatsheet — any gap is a novel construct.
+- **Read examples/ directory thoroughly** — small files, high information density.
+- **Track Jai versions in cheatsheet entries** — features appear and disappear across versions.
+
+**Impact on grammar priorities**:
+- `<<` unary can be **dropped from blockers list** — it's being removed from Jai itself
+- `#elsewhere` should be HIGH PRIORITY — 30 files, likely simple grammar addition
+- Non-dot struct literals and tagged unions are MEDIUM PRIORITY — new syntax, few files affected currently but growing
+- `#code,null` is a grammar BUG — the `,null` is consumed as modifier but then no body follows
+- `#overlay` remains BLOCKED (action overflow) — but `#place` is deprecated, so long-term `#overlay` is the only path
+
+**Skill materials updated**:
+- `~/.claude/skills/jai-language/references/cheatsheet.md` — Added: unions section, tagged unions, non-dot struct literals, #elsewhere, #code,null, #poke_name, #body_text, #library,no_static_library, Language Evolution tables, deprecation of <<
+- `~/.claude/skills/jai-language/compendium/15_language_evolution.jai` — New: demonstrates all discoveries
 
 ### 2026-02-14 — Phase 3.4: Module Source Feeding & Knowledge Feedback Loop
 
@@ -494,10 +612,10 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 
 **Remaining module error patterns** (by approximate file count):
 - Anonymous struct/union inline (~24 files) — unfixable, state explosion
-- `#elsewhere` (~14 files) — undocumented directive
+- `#elsewhere` (~30 files) — NOW UNDERSTOOD, not yet in grammar, likely simple to add
 - Backslash identifiers (~12 files) — needs external scanner
-- `#overlay` (~12 files) — action overflow
-- `<<` prefix dereference — action overflow
+- `#overlay` (~12 files) — action overflow (but `#place` deprecated, so `#overlay` is essential)
+- `<<` prefix dereference — ~~action overflow~~ **DEPRECATED in 0.2.022, will be removed from Jai**
 - `$T/.[types]` polymorphic constraint — conflict with spread operator
 - `operator-` as expression value — needs grammar restructuring
 
@@ -506,3 +624,71 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 - `~/.claude/skills/jai-language/compendium/13_advanced_operators.jai` — New, compilation-verified
 - `~/.claude/skills/jai-language/compendium/14_struct_directives.jai` — New, compilation-verified
 - `~/.claude/skills/tree-sitter-grammar/references/cheatsheet.md` — Added action overflow documentation
+
+### 2026-02-15 — Testing Against Sample Jai Files (Pass 2, Step 3)
+
+**Context**: Final step of the three-step cycle. Parser includes changes from Pass 2 Parser Development: tagged unions, `#code,null`, `#library,no_static_library`, `#elsewhere` on procedures, trailing comma in parameter lists. Testing all Jai source against updated parser.
+
+**Results summary**:
+
+| Source | Pass | Total | Rate |
+|--------|------|-------|------|
+| how_to/ (recursive) | 78 | 80 | 97.5% |
+| examples/ (recursive) | 54 | 83 | 65.1% |
+| modules/ (recursive) | 359 | 551 | 65.1% |
+| Test corpus | 304 | 315 | 96.5% (11 skipped) |
+| Highlight assertions | 383 | 383 | 100% |
+
+**Key finding — how_to count correction**: Previous sessions reported "56/56 (100%)" but recursive scan finds 80 .jai files. The 2 failures are both known limitations (array literal in `using,except`, anonymous struct in type arg). The previous count used a shallower enumeration.
+
+**Key finding — `#elsewhere` partial success**: Grammar now handles `#elsewhere` on procedures (via `_foreign_keyword` merged token), but ~16 module files use `#elsewhere` on **variable declarations** (e.g., `stdin: *FILE #elsewhere libc;`). These still fail because `#elsewhere` is only in `procedure_definition`, not in the declaration rule. Of 28 files containing `#elsewhere`, only 3 parse clean (the others have additional errors like anonymous unions, backslash identifiers, etc.).
+
+**Key finding — module pass rate unchanged**: 359/551 (65.1%) vs previous 359/551 (65.2%). The grammar changes didn't improve net module passing because:
+- Files fixed by `#elsewhere` on procedures ALSO have other errors (anonymous types, backslash ids, etc.)
+- `#library,no_static_library` only affects 1 module file (`Program_Print/module.jai`) which already passed
+- Tagged union changes don't affect any current module files
+
+**Novel constructs found in testing (3 not in Jai skill, now added)**:
+1. **Named return target destructuring at call site**: `success=, output := func()` — targets specific named returns when destructuring multi-return calls. Added to cheatsheet declarations section.
+2. **Parameterized unions**: `union(name_length: u32 = 0) { ... }` — polymorphic unions with compile-time parameters, same syntax as polymorphic structs. Found in `modules/Debug/windows.jai`. Added to cheatsheet unions section.
+3. **`@selector(name:)` annotation**: Objective-C selector annotation with colon in name (e.g., `@selector(applicationWillTerminate:)`). Found in `modules/Objective_C/examples/cocoa.jai`. Added to cheatsheet notes section.
+
+**Root cause analysis — why these 3 constructs escaped Deep Learning**:
+1. **Named return target destructuring**: The cheatsheet covered named returns in DECLARATIONS (`-> result: int, ok: bool`) but not the CALL-SITE syntax. The `how_to/225_comma_comma.jai` covers this topic but prior passes didn't extract the call-site assignment syntax as a separate construct.
+2. **Parameterized unions**: The cheatsheet covered polymorphic structs but didn't extend the concept to unions. Only 1 file in all of modules/ uses this pattern (`Debug/windows.jai` — Windows-only).
+3. **`@selector(name:)` annotation**: Only used in Objective-C bindings (macOS-specific). The note syntax `@name` was documented but the parenthesized form with special characters wasn't.
+
+**Corrective actions for next pass**:
+- When documenting any language feature, check if it applies to ALL related constructs (e.g., polymorphic STRUCTS → also check unions, enums)
+- Extract BOTH declaration-side AND call-site syntax for multi-return procedures
+- Check all platform-specific binding modules for platform-specific syntax patterns
+
+**Error pattern taxonomy (192 failing module files)**:
+
+| Rank | Pattern | Files | Fixable? | Priority |
+|------|---------|-------|----------|----------|
+| 1 | Backslash identifiers `name\_part` | ~30 | External scanner | HIGH |
+| 2 | Anonymous `union { }` inline | ~28 | State explosion | BLOCKED |
+| 3 | Anonymous `enum { }` / `enum_flags { }` inline | ~27 | State explosion | BLOCKED |
+| 4 | Anonymous `struct { }` inline | ~17 | State explosion | BLOCKED |
+| 5 | `#elsewhere` on variables | ~16 | Grammar addition | HIGH |
+| 6 | `#overlay` directive | ~14 | Action overflow | BLOCKED |
+| 7 | Named return target `success=` | ~10 | Grammar addition | MEDIUM |
+| 8 | Backtick control flow `` `return `` | ~10 | Grammar addition | MEDIUM |
+| 9 | `cast,no_check` / `xx,force` | ~5 | Grammar addition | MEDIUM |
+| 10 | `#align N` declaration suffix | ~5 | Action overflow | BLOCKED |
+| 11 | `#Context` as type | ~4 | Grammar addition | LOW |
+| 12 | `<<` prefix dereference | ~3 | DEPRECATED 0.2.022 | SKIP |
+| 13 | Parameterized `union(params)` | ~1 | Grammar addition | LOW |
+| 14 | `@selector(name:)` annotation | ~1 | Grammar addition | LOW |
+
+**Potential improvement if all fixable patterns implemented**: ~45 additional files could pass (backslash ids ~30, `#elsewhere` vars ~5 unique, named returns ~5 unique, backtick control ~5 unique), pushing modules from 65.1% to potentially ~73-78%.
+
+**Compendium files**: 11/15 pass (73.3%) — 4 failures from known limitations:
+- `12_macros.jai`: backtick return `` `return ``
+- `13_advanced_operators.jai`: `<<` prefix dereference (deprecated)
+- `14_struct_directives.jai`: `#overlay` (action overflow)
+- `15_language_evolution.jai`: non-dot struct literal `{3, 4}` in expression position
+
+**Skill materials updated**:
+- `~/.claude/skills/jai-language/references/cheatsheet.md` — Added: named return target destructuring at call site, parameterized unions, `@selector(name:)` annotation syntax

@@ -383,6 +383,57 @@ GL :: struct #type_info_no_size_complaint #no_padding { x: int; }
           (identifier))))))
 
 ================================================================================
+Tagged union with tag name and type
+================================================================================
+
+Value_Kind :: enum u8 { SCALAR :: 0; VECTOR :: 1; }
+Value :: union kind: Value_Kind { scalar: float64; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (enum_definition
+      (identifier)
+      (enum_body
+        (enum_value
+          (identifier)
+          (integer_literal))
+        (enum_value
+          (identifier)
+          (integer_literal)))))
+  (declaration
+    (identifier)
+    (union_definition
+      (identifier)
+      (identifier)
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Simple union without tag
+================================================================================
+
+Data :: union { as_int: int; as_float: float; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (union_definition
+      (struct_body
+        (struct_field
+          (identifier)
+          (identifier))
+        (struct_field
+          (identifier)
+          (identifier))))))
+
+================================================================================
 Struct field with align directive
 ================================================================================
 

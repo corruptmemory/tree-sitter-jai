@@ -611,6 +611,52 @@ lib :: #library,system,no_dll "libcrypto";
       (string_literal))))
 
 ================================================================================
+Library with no_static_library modifier
+================================================================================
+
+Helper :: #library,no_static_library "helper";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (library_expression
+      (string_literal))))
+
+================================================================================
+Trailing comma in parameter list
+================================================================================
+
+f :: (
+    a: int,
+    b: float,
+    c: string,
+) -> int { return a; }
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list
+        (parameter
+          (identifier)
+          (identifier))
+        (parameter
+          (identifier)
+          (identifier))
+        (parameter
+          (identifier)
+          (identifier)))
+      (return_type
+        (identifier))
+      (block
+        (return_statement
+          (identifier))))))
+
+================================================================================
 New procedure modifiers
 ================================================================================
 
@@ -1123,6 +1169,67 @@ Matrix :: struct {
           (array_type
             (integer_literal)
             (identifier)))))))
+
+================================================================================
+Tagged union value bindings (causes parse table action overflow)
+:skip
+================================================================================
+
+Fruit :: enum u8 { APPLE :: 0; BANANA :: 1; }
+Thing :: union fruit: Fruit {
+    .APPLE  ,, x: int;
+    .BANANA ,, y: float;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (enum_definition
+      (identifier)
+      (enum_body
+        (enum_value
+          (identifier)
+          (integer_literal))
+        (enum_value
+          (identifier)
+          (integer_literal)))))
+  (declaration
+    (identifier)
+    (union_definition
+      (identifier)
+      (identifier)
+      (struct_body
+        (tagged_union_binding
+          (identifier)
+          (identifier)
+          (identifier))
+        (tagged_union_binding
+          (identifier)
+          (identifier)
+          (identifier))))))
+
+================================================================================
+Elsewhere directive on procedure
+================================================================================
+
+Helper :: #library,no_static_library "helper";
+do_something :: () #no_context #elsewhere Helper;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (library_expression
+      (string_literal)))
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (procedure_modifier)
+      (identifier))))
 
 ================================================================================
 push_context with defer_pop modifier

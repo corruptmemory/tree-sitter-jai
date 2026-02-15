@@ -1269,6 +1269,39 @@
           "value": "union"
         },
         {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SEQ",
+              "members": [
+                {
+                  "type": "FIELD",
+                  "name": "tag_name",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "identifier"
+                  }
+                },
+                {
+                  "type": "STRING",
+                  "value": ":"
+                },
+                {
+                  "type": "FIELD",
+                  "name": "tag_type",
+                  "content": {
+                    "type": "SYMBOL",
+                    "name": "_type"
+                  }
+                }
+              ]
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
           "type": "FIELD",
           "name": "body",
           "content": {
@@ -1367,7 +1400,12 @@
                           "type": "SEQ",
                           "members": [
                             {
-                              "type": "STRING",
+                              "type": "ALIAS",
+                              "content": {
+                                "type": "SYMBOL",
+                                "name": "_foreign_keyword"
+                              },
+                              "named": false,
                               "value": "#foreign"
                             },
                             {
@@ -1391,7 +1429,12 @@
                         }
                       },
                       {
-                        "type": "STRING",
+                        "type": "ALIAS",
+                        "content": {
+                          "type": "SYMBOL",
+                          "name": "_foreign_keyword"
+                        },
+                        "named": false,
                         "value": "#foreign"
                       }
                     ]
@@ -1479,15 +1522,28 @@
                   "value": ","
                 },
                 {
-                  "type": "STRING",
-                  "value": ".."
-                },
-                {
                   "type": "CHOICE",
                   "members": [
                     {
-                      "type": "SYMBOL",
-                      "name": "parameter"
+                      "type": "SEQ",
+                      "members": [
+                        {
+                          "type": "STRING",
+                          "value": ".."
+                        },
+                        {
+                          "type": "CHOICE",
+                          "members": [
+                            {
+                              "type": "SYMBOL",
+                              "name": "parameter"
+                            },
+                            {
+                              "type": "BLANK"
+                            }
+                          ]
+                        }
+                      ]
                     },
                     {
                       "type": "BLANK"
@@ -2041,6 +2097,22 @@
           "name": "block"
         }
       ]
+    },
+    "_foreign_keyword": {
+      "type": "TOKEN",
+      "content": {
+        "type": "CHOICE",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "#foreign"
+          },
+          {
+            "type": "STRING",
+            "value": "#elsewhere"
+          }
+        ]
+      }
     },
     "procedure_modifier": {
       "type": "CHOICE",
@@ -7738,6 +7810,10 @@
           {
             "type": "STRING",
             "value": "#compile_time"
+          },
+          {
+            "type": "STRING",
+            "value": "#code,null"
           }
         ]
       }
@@ -8041,6 +8117,10 @@
                   {
                     "type": "STRING",
                     "value": "link_always"
+                  },
+                  {
+                    "type": "STRING",
+                    "value": "no_static_library"
                   }
                 ]
               }
@@ -8509,7 +8589,8 @@
   ],
   "inline": [
     "_top_level_item",
-    "_declaration_value"
+    "_declaration_value",
+    "_literal"
   ],
   "supertypes": [
     "_expression",

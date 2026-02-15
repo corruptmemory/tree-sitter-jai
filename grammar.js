@@ -73,6 +73,7 @@ export default grammar({
   inline: $ => [
     $._top_level_item,
     $._declaration_value,
+    $._literal,
   ],
 
   conflicts: $ => [
@@ -366,6 +367,12 @@ export default grammar({
 
     union_definition: $ => seq(
       'union',
+      // Tagged union: union tag_name: TagType { ... } (0.2.023+)
+      optional(seq(
+        field('tag_name', $.identifier),
+        ':',
+        field('tag_type', $._type),
+      )),
       field('body', $.struct_body),
     ),
 
@@ -383,8 +390,8 @@ export default grammar({
         field('body', $.block),
         seq(
           field('foreign', choice(
-            prec(1, seq('#foreign', field('library', choice($.identifier, $.scoped_identifier)))),
-            '#foreign',
+            prec(1, seq(alias($._foreign_keyword, '#foreign'), field('library', choice($.identifier, $.scoped_identifier)))),
+            alias($._foreign_keyword, '#foreign'),
           )),
           repeat($.procedure_modifier),
         ),
@@ -394,7 +401,10 @@ export default grammar({
     parameter_list: $ => seq(
       '(',
       commaSep(choice($.parameter, $.using_parameter)),
-      optional(seq(',', '..', optional($.parameter))),
+      optional(seq(
+        ',',
+        optional(seq('..', optional($.parameter))),
+      )),
       ')',
     ),
 
@@ -465,6 +475,9 @@ export default grammar({
       '#modify',
       $.block,
     ),
+
+    // Single token for #foreign/#elsewhere — used in procedure_definition
+    _foreign_keyword: _ => token(choice('#foreign', '#elsewhere')),
 
     procedure_modifier: $ => choice(
       '#expand',
@@ -1114,6 +1127,7 @@ export default grammar({
       ')',
     ),
 
+    // #code [,modifier] body
     code_expression: $ => prec.right(seq('#code', optional(seq(',', $.identifier)), choice(
       $.block,
       $.declaration,
@@ -1209,6 +1223,7 @@ export default grammar({
     compile_time_constant: _ => token(choice(
       '#this', '#caller_location', '#caller_code',
       '#filepath', '#file', '#line', '#compile_time',
+      '#code,null',
     )),
     directive_call: $ => seq(
       choice('#exists', '#location'),
@@ -1243,7 +1258,7 @@ export default grammar({
 
     library_expression: $ => seq(
       '#library',
-      repeat(seq(',', choice('system', 'no_dll', 'link_always'))),
+      repeat(seq(',', choice('system', 'no_dll', 'link_always', 'no_static_library'))),
       field('path', $.string_literal),
     ),
 

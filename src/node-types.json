@@ -4235,6 +4235,74 @@
             "named": true
           }
         ]
+      },
+      "tag_name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "tag_type": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "array_type",
+            "named": true
+          },
+          {
+            "type": "compile_time_constant",
+            "named": true
+          },
+          {
+            "type": "context_type",
+            "named": true
+          },
+          {
+            "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "intrinsic_call",
+            "named": true
+          },
+          {
+            "type": "parameterized_type",
+            "named": true
+          },
+          {
+            "type": "parenthesized_type",
+            "named": true
+          },
+          {
+            "type": "pointer_type",
+            "named": true
+          },
+          {
+            "type": "polymorphic_type",
+            "named": true
+          },
+          {
+            "type": "procedure_type",
+            "named": true
+          },
+          {
+            "type": "run_expression",
+            "named": true
+          },
+          {
+            "type": "scoped_identifier",
+            "named": true
+          },
+          {
+            "type": "type_variant",
+            "named": true
+          }
+        ]
       }
     }
   },
@@ -4966,6 +5034,10 @@
   },
   {
     "type": "no_inline",
+    "named": false
+  },
+  {
+    "type": "no_static_library",
     "named": false
   },
   {
