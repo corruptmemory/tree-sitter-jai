@@ -62,6 +62,7 @@ export default grammar({
     $._here_string_body,
     $._asm_body,
     $._error_sentinel,
+    $.backslash_identifier,
   ],
 
   supertypes: $ => [
@@ -172,8 +173,13 @@ export default grammar({
         seq(':', field('type', $._type), ':', field('value', $._declaration_value)),
         // name : type = --- (uninitialized)
         seq(':', field('type', $._type), '=', '---'),
-        // name : type (default init)
-        seq(':', field('type', $._type)),
+        // name : type (default init) — optionally with #elsewhere/#foreign library
+        seq(':', field('type', $._type), optional(
+          field('foreign', choice(
+            prec(1, seq(alias($._foreign_keyword, '#foreign'), field('library', choice($.identifier, $.scoped_identifier)))),
+            alias($._foreign_keyword, '#foreign'),
+          )),
+        )),
       ),
       repeat($.note),
     ),
@@ -190,6 +196,7 @@ export default grammar({
 
     _declaration_name: $ => choice(
       $.identifier,
+      $.backslash_identifier,
       $.operator_name,
       $.backtick_identifier,
       $.discard,
@@ -631,6 +638,7 @@ export default grammar({
     defer_statement: $ => seq(optional('`'), 'defer', $._statement),
 
     return_statement: $ => seq(
+      optional('`'),
       'return',
       optional(choice(
         $.return_value_list,
@@ -706,6 +714,7 @@ export default grammar({
 
     _expression: $ => choice(
       $.identifier,
+      $.backslash_identifier,
       $.scoped_identifier,
       $._literal,
       $.unary_expression,
@@ -809,7 +818,7 @@ export default grammar({
 
     autocast_expression: $ => prec(PREC.CAST, seq(
       'xx',
-      optional(seq(',', 'no_check')),
+      optional(seq(',', choice('no_check', 'trunc', 'force'))),
       field('value', $._expression),
     )),
 
@@ -849,7 +858,7 @@ export default grammar({
     field_expression: $ => prec(PREC.FIELD, seq(
       field('object', $._expression),
       '.',
-      field('field', $.identifier),
+      field('field', choice($.identifier, $.backslash_identifier)),
     )),
 
     index_expression: $ => prec(PREC.POSTFIX, seq(
@@ -1140,7 +1149,7 @@ export default grammar({
 
     here_string: $ => seq(
       '#string',
-      repeat(seq(',', choice('cr', 'noslash', '\\%'))),
+      repeat(seq(',', choice('cr', '\\%'))),
       $._here_string_body,
     ),
 
@@ -1213,9 +1222,9 @@ export default grammar({
     ),
 
     intrinsic_call: $ => seq(
-      field('function', choice('type_of', 'size_of', 'type_info', 'is_constant', 'initializer_of')),
+      field('function', choice('type_of', 'size_of', 'type_info', 'is_constant', 'initializer_of', '#procedure_name')),
       '(',
-      field('argument', $._expression),
+      optional(field('argument', $._expression)),
       ')',
     ),
 
@@ -1345,7 +1354,7 @@ export default grammar({
     scoped_identifier: $ => prec(PREC.FIELD, seq(
       field('scope', choice($.identifier, $.scoped_identifier)),
       '.',
-      field('name', $.identifier),
+      field('name', choice($.identifier, $.backslash_identifier)),
     )),
   },
 });

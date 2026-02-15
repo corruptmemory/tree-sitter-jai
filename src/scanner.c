@@ -7,6 +7,7 @@ enum TokenType {
     HERE_STRING_BODY,
     ASM_BODY,
     ERROR_SENTINEL,
+    BACKSLASH_IDENTIFIER,
 };
 
 static void advance(TSLexer *lexer) { lexer->advance(lexer, false); }
@@ -97,10 +98,13 @@ static bool scan_here_string_body(TSLexer *lexer) {
         }
 
         if (match) {
-            // Check that delimiter is followed by whitespace, newline, or EOF
+            // Check that delimiter is followed by whitespace, newline, EOF, or punctuation
+            // ')' and ';' can follow when here-string is used as a function argument:
+            //   append(*builder, #string DONE\n...\nDONE);
             if (lexer->eof(lexer) || lexer->lookahead == '\n' ||
                 lexer->lookahead == '\r' || lexer->lookahead == ' ' ||
-                lexer->lookahead == '\t' || lexer->lookahead == ';') {
+                lexer->lookahead == '\t' || lexer->lookahead == ';' ||
+                lexer->lookahead == ')' || lexer->lookahead == ',') {
                 lexer->mark_end(lexer);
                 lexer->result_symbol = HERE_STRING_BODY;
                 return true;
@@ -186,6 +190,58 @@ static bool scan_asm_body(TSLexer *lexer) {
     return true;
 }
 
+static inline bool is_ident_start(int32_t c) {
+    return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
+}
+
+static inline bool is_ident_char(int32_t c) {
+    return is_ident_start(c) || (c >= '0' && c <= '9');
+}
+
+static bool scan_backslash_identifier(TSLexer *lexer) {
+    // Backslash identifiers: left\_margin, month\      _starting_at_0
+    // Pattern: [a-zA-Z_][a-zA-Z0-9_]* ( \ [whitespace]* [_a-zA-Z] [a-zA-Z0-9_]* )+
+    // The \ can be followed by optional whitespace (spaces/tabs) before the next
+    // identifier continuation. This is Jai's visual line-break syntax for identifiers.
+    // Only returns true if at least one \ is present in the identifier.
+    // If no backslash, returns false so the regular identifier rule handles it.
+
+    if (!is_ident_start(lexer->lookahead)) return false;
+
+    bool has_backslash = false;
+
+    // Consume identifier characters, checkpointing before each backslash
+    while (!lexer->eof(lexer)) {
+        if (is_ident_char(lexer->lookahead)) {
+            advance(lexer);
+        } else if (lexer->lookahead == '\\') {
+            // Checkpoint before consuming backslash
+            lexer->mark_end(lexer);
+            advance(lexer);
+            // Skip optional whitespace after backslash (spaces/tabs only, not newlines)
+            while (!lexer->eof(lexer) && (lexer->lookahead == ' ' || lexer->lookahead == '\t')) {
+                advance(lexer);
+            }
+            if (!lexer->eof(lexer) && is_ident_start(lexer->lookahead)) {
+                has_backslash = true;
+                advance(lexer);
+            } else {
+                // Backslash not followed by ident start — end token before the backslash
+                // mark_end was called before the backslash, so the token boundary is correct
+                break;
+            }
+        } else {
+            break;
+        }
+    }
+
+    if (!has_backslash) return false;
+
+    lexer->mark_end(lexer);
+    lexer->result_symbol = BACKSLASH_IDENTIFIER;
+    return true;
+}
+
 void *tree_sitter_jai_external_scanner_create(void) { return NULL; }
 void tree_sitter_jai_external_scanner_destroy(void *payload) {}
 unsigned tree_sitter_jai_external_scanner_serialize(void *payload, char *buffer) { return 0; }
@@ -214,6 +270,10 @@ bool tree_sitter_jai_external_scanner_scan(void *payload, TSLexer *lexer,
 
     if (valid_symbols[ASM_BODY] && lexer->lookahead == '{') {
         return scan_asm_body(lexer);
+    }
+
+    if (valid_symbols[BACKSLASH_IDENTIFIER] && is_ident_start(lexer->lookahead)) {
+        return scan_backslash_identifier(lexer);
     }
 
     return false;

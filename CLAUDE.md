@@ -222,11 +222,11 @@ All generated files (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) 
 - **ABI 14** (no `tree-sitter.json`) only generates `src/grammar.json` — fast but useless for testing
 - Adding complex rules to `_expression` or `_type` can cause state explosion (>10 min, sometimes never completes)
 - Known state explosion: `struct_definition` or `enum_definition` in `_expression`/`_type` contexts
-- **Parse table limit**: Max 65535 state IDs. Current grammar at STATE_COUNT=40,044 with 42 GLR conflicts (108MB parser.c).
+- **Parse table limit**: Max 65535 state IDs. Current grammar at STATE_COUNT=38,899 with 42 GLR conflicts (~95MB parser.c).
   - **Expression alternative reduction** (Phase 3): Consolidated `_expression` from 49→39 alternatives. The `token(choice(...))` technique reduced generation time from ~6 min to ~4.5 min (25% improvement). See "Expression Consolidation" section below.
   - **Conflict reduction** (Phase 3): Removed 9 conflicts (52→43) by reverting comma-less for modifiers (-5) and simplifying using_filter_args to parenthesized-only (-4). This reduced parser.c from 117MB to 103MB (12%).
-  - **Phase 3.4 additions** (+3,309 states): Added `<<<`/`>>>` rotate operators, `push_context,defer_pop`, `#no_abc`/`#no_aoc` loop-body directives.
-  - **Still blocked** (exceed 65535 action limit or require conflict changes): `<<` prefix dereference (78,534 actions), `#overlay` struct directive (67,759 actions), `#align` field suffix (78,465 actions), `operator_name` in `scoped_identifier`, `$T/.[types]` polymorphic constraint, backslash in identifiers, anonymous struct/enum in type positions.
+  - **Pass 3 improvements**: Added backslash identifiers (external scanner, +50 states), backtick return (+12 states), `xx,trunc`/`xx,force`, `#procedure_name()`, `#elsewhere` on variables, here-string fixes. Net result: -1,171 states from Pass 2 (40,070 → 38,899).
+  - **Still blocked** (exceed 65535 action limit or require conflict changes): `#overlay` struct directive (67,759 actions), `#align` field suffix (78,465 actions), `operator_name` in `scoped_identifier`, `$T/.[types]` polymorphic constraint, anonymous struct/enum in type positions.
 
 ## Architecture
 
@@ -235,6 +235,7 @@ All generated files (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) 
   1. **BLOCK_COMMENT**: Nested `/* */` with depth tracking
   2. **HERE_STRING_BODY**: `#string DELIM...DELIM` here-strings with delimiter matching; supports indented delimiters and `,modifier` flags
   3. **ASM_BODY**: `#asm { ... }` inline assembly blocks consumed as opaque tokens (brace-matched, respects comments and strings)
+  4. **BACKSLASH_IDENTIFIER**: `name\_part` identifiers with `\` joining segments; supports optional whitespace after `\` for visual alignment (e.g., `month\      _starting_at_0`). Returns false if no `\` found, letting internal `identifier` regex handle it.
 - **queries/highlights.scm** — Syntax highlighting queries mapping AST node types to highlight groups. Priority ordering: `(identifier) @variable` must come FIRST (lowest priority), then specific patterns override it (last match wins in tree-sitter).
 - **queries/tags.scm** — Symbol tagging queries for code navigation.
 - **queries/injections.scm** — Language injection rules.
@@ -468,44 +469,86 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 
 ## Testing Status
 
-- **Test corpus**: 304 tests passing (11 skipped) across 11 files: advanced_features, control_flow, declarations, directives, enums, expressions, milestones, modules_and_imports, procedures, structs, types
+- **Test corpus**: 307 tests passing (9 skipped) across 11 files: advanced_features, control_flow, declarations, directives, enums, expressions, milestones, modules_and_imports, procedures, structs, types
 - **Highlight tests**: 4 files — basics.jai (38), advanced.jai (27), milestones.jai (57), comprehensive.jai (261) — **383 assertions total**
-- **how_to files**: **78/80** parsing clean — 97.5% (80 total files found via recursive scan; previous "56/56" was a shallower count)
-  - FAIL: `044_using_advanced/main.jai` — `using,except .["x","y","z"]` array literal form (known limitation, removed to save 4 conflicts)
+- **how_to files**: **79/80** parsing clean — 98.75% (80 total files found via recursive scan)
   - FAIL: `160_type_restrictions.jai` — `Blentity(struct {...})` anonymous struct in type arg (state explosion, blocked)
-- **examples**: **54/83** parsing clean — 65.1%
-- **Standard library modules**: **65.1%** parsing clean (359/551)
-  - `#elsewhere` on procedures now parses, but most `#elsewhere`-containing files have additional errors
-  - Top error patterns (by file count):
-    1. Backslash identifiers `name\_part` (~30) — needs external scanner
-    2. Anonymous `union { }` inline (~28) — state explosion (blocked)
-    3. Anonymous `enum { }` / `enum_flags { }` inline (~27) — state explosion (blocked)
-    4. Anonymous `struct { }` inline (~17) — state explosion (blocked)
-    5. `#elsewhere` on variable declarations (~16) — grammar only handles procedure `#elsewhere`
-    6. `#overlay` directive (~14) — action overflow (67,759 > 65,535)
-    7. Named return target destructuring `success=` (~10) — not in grammar
-    8. Backtick control flow `` `return `` (~10) — not in grammar
-    9. `cast,no_check` / `xx,force` comma modifiers (~5) — not in grammar
-    10. `#align N` declaration suffix (~5) — action overflow (78,465 > 65,535)
-    11. `#Context` as type (~4) — not in grammar
-    12. Parameterized `union(params)` (~1) — not in grammar
+- **examples**: **61/83** parsing clean — 73.5%
+- **Standard library modules**: **70.8%** parsing clean (390/551)
+  - Top remaining error patterns (by file count):
+    1. Anonymous `union { }` inline (~28) — state explosion (blocked)
+    2. Anonymous `struct { }` inline (~23) — state explosion (blocked)
+    3. Anonymous `enum { }` / `enum_flags { }` inline (~15) — state explosion (blocked)
+    4. Parenthesized call/type ambiguity (~14) — parser limitation
+    5. `#overlay` directive (~12) — action overflow (67,759 > 65,535)
+    6. Named return target destructuring `name=,` (~7) — not in grammar
+    7. `cast(Type, value)` comma syntax (~7) — not in grammar
+    8. `#align N` declaration suffix (~5) — action overflow (78,465 > 65,535)
+    9. `#Context` as type (~3) — not in grammar
+    10. `#no_aoc` as standalone block (~2) — not in grammar
 
 ## Known Limitations
 
 - **Anonymous struct/enum in type argument position**: `Blentity(struct {...})` causes parser state explosion. Cannot add `struct_definition` or `union_definition` to `_expression` or `_type` contexts.
-- **Parser generation time**: ~6 minutes for full generation due to 108MB parser.c (40,044 states)
-- **Parse table action limit**: Max 65,535 actions per state. Current: 40,044 states with 42 GLR conflicts.
-- **`<<` prefix dereference**: `<<ptr` equivalent to `ptr.*`. **DEPRECATED in beta 0.2.022** and will be removed from Jai. No longer need to support. Previously caused 78,534 actions (exceeds 65,535 limit).
+- **Parser generation time**: ~4.5 minutes for full generation due to ~95MB parser.c (38,899 states)
+- **Parse table action limit**: Max 65,535 actions per state. Current: 38,899 states with 42 GLR conflicts.
 - **`#overlay` struct directive**: Aliases field over another's memory. Adding to `_struct_member` causes 67,759 actions overflow.
 - **`#align N` field suffix**: Adding as struct_field suffix causes 78,465 actions overflow plus unresolvable conflicts with `declaration` rule.
 - **`$T/.[types]` polymorphic constraint**: Array literal syntax for type constraint. Causes conflicts with spread operator.
-- **Backslash identifiers**: `name\_escaped` syntax requires external scanner changes to handle `\` within identifier tokens.
 - **Operator name as expression value**: `operator+` as an expression (not just in declarations) needs grammar restructuring.
 - **Parenthesized expression/type ambiguity**: `cast(type) (parenthesized_expr)` can misparse `(...)` as a type instead of expression in nested contexts.
 - **Braceless if condition boundary**: `if a + b > c { }` may misparse — parser commits to condition=`a` at `+` token, treating `+b > c { }` as braceless body.
 - **using,except bare identifier form**: `using,except NAMES` (bare identifier) removed to save 4 GLR conflicts. Only parenthesized form `using,except(x,y,z)` supported.
+- **`cast(Type, value)` comma syntax**: Comma-separated cast form. Not yet in grammar.
+- **Named return target destructuring**: `name=, output := func()` — targets specific named returns. Not yet in grammar.
 
 ## Session Log
+
+### 2026-02-15 — Parser Development Pass 3: Phase 1 + Phase 2
+
+**Context**: Third pass through the three-step cycle. Deep Learning (Tasks #22, #23) completed first, then Parser Development (Task #24).
+
+**Grammar changes implemented successfully**:
+
+| Feature | Approach | States Impact | Notes |
+|---------|----------|---------------|-------|
+| `xx,trunc` / `xx,force` modifiers | Added to `autocast_expression` choice | +0 | Extends existing modifier pattern |
+| `#procedure_name()` intrinsic | Added to `intrinsic_call` choice, made argument optional | +0 | Zero-argument intrinsic |
+| `#elsewhere`/`#foreign` on variable decls | Added optional foreign suffix to type-only declaration branch | +0 | `stdin: *FILE #elsewhere libc;` |
+| Here-string modifier fix | Removed `'noslash'`, kept `'cr'` and `'\\%'` | -0 | Fixed incorrect modifier |
+| **Backslash identifiers** | **External scanner** — new `BACKSLASH_IDENTIFIER` token | **+50** | `name\_part`, `month\      _start` — supports whitespace after `\` |
+| Backtick return | Added `optional('\`')` to `return_statement` | +12 | `` `return false; `` |
+| Here-string delimiter follow chars | Scanner: added `)` and `,` to allowed chars after delimiter | +0 | Fixes `#string DONE\n...\nDONE);` |
+
+**Key achievement — state count DECREASED**: 40,070 → 38,899 states (-1,171) despite adding features. The `noslash` removal and grammar tightening offset new additions. Generation time dropped from ~5 min to ~4:17.
+
+**Key achievement — backslash identifiers via external scanner**: This was previously listed as BLOCKED (needing external scanner). The scanner speculatively scans for `\` in identifiers; if none found, returns false and internal `identifier` regex handles it. Supports Jai's visual alignment syntax with whitespace after `\`. Only cost +50 states.
+
+**Phase 2 experiments**:
+1. Backslash identifier scanner refinement — added whitespace-after-backslash support for `month\      _starting_at_0` pattern
+2. Here-string delimiter boundary — scanner now correctly handles `)` and `,` as valid follow characters for closing delimiters
+
+**Test corpus**: 307 passing (was 304), 9 skipped (was 11, unskipped: backslash identifier + backtick return)
+**New tests**: `xx,trunc`/`xx,force`, `#procedure_name()`, `#elsewhere` variable decl, backslash identifiers, backtick return, cast compound modifiers
+**Parser stats**: 38,899 states (was 40,070), 42 GLR conflicts, ~95MB parser.c, ~4:17 generation
+**Highlight tests**: All 383 assertions pass
+
+**Pass rates after grammar changes**:
+
+| Source | Pass | Total | Rate | Change |
+|--------|------|-------|------|--------|
+| how_to/ | 79 | 80 | 98.75% | +1 |
+| examples/ | 61 | 83 | 73.5% | +7 |
+| modules/ | 390 | 551 | 70.8% | +31 |
+| Test corpus | 307 | 316 | 97.2% | +3 |
+
+**Remaining work for Task #25 (Testing against sample Jai files)**:
+- Run comprehensive error categorization against updated parser
+- Identify any novel constructs missed by Deep Learning
+- Document all failure patterns for next cycle
+
+**Skill materials updated**:
+- `~/.claude/skills/jai-language/references/cheatsheet.md` — Added: `xx,trunc`/`xx,force`, `#dump`, `#procedure_name()`, `#bytes`, Number Literals section, for-loop modifier order note
 
 ### 2026-02-15 — Parser Development Pass 2: Phase 1 + Phase 2
 

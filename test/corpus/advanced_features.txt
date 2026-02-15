@@ -971,7 +971,6 @@ main :: () {
 
 ================================================================================
 Backslash in identifier
-:skip
 ================================================================================
 
 main :: () {
@@ -980,7 +979,21 @@ main :: () {
 
 --------------------------------------------------------------------------------
 
-(source_file)
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (call_expression
+            (scoped_identifier
+              (scoped_identifier
+                (identifier)
+                (backslash_identifier))
+              (identifier))
+            (argument_list)))))))
 
 ================================================================================
 Align on struct field

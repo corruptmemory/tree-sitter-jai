@@ -150,7 +150,7 @@ main :: () {
 Here string with modifier
 ================================================================================
 
-x :: #string,noslash END
+x :: #string,cr END
 hello world
 END
 
@@ -1326,3 +1326,162 @@ main :: () {
                 (identifier)
                 (argument_list
                   (string_literal))))))))))
+
+================================================================================
+Autocast xx with trunc and force modifiers
+================================================================================
+
+main :: () {
+    y := xx,trunc x;
+    z := xx,force x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (autocast_expression
+            (identifier)))
+        (declaration
+          (identifier)
+          (autocast_expression
+            (identifier)))))))
+
+================================================================================
+Procedure name intrinsic
+================================================================================
+
+main :: () {
+    name := #procedure_name();
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (intrinsic_call))))))
+
+================================================================================
+Elsewhere directive on variable declaration
+================================================================================
+
+libc :: #library "libc";
+stdin : *FILE #elsewhere libc;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (library_expression
+      (string_literal)))
+  (declaration
+    (identifier)
+    (pointer_type
+      (identifier))
+    (identifier)))
+
+================================================================================
+Backtick return from expand macro
+================================================================================
+
+check :: () #expand {
+    `return false, .{};
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (procedure_modifier)
+      (block
+        (return_statement
+          (return_value_list
+            (boolean_literal)
+            (struct_literal)))))))
+
+================================================================================
+Backslash identifier in struct field and access
+================================================================================
+
+Layout :: struct {
+    left\_margin: float;
+}
+
+draw :: (layout: *Layout) {
+    x := layout.left\_margin;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (struct_definition
+      (struct_body
+        (struct_field
+          (backslash_identifier)
+          (identifier)))))
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list
+        (parameter
+          (identifier)
+          (pointer_type
+            (identifier))))
+      (block
+        (declaration
+          (identifier)
+          (scoped_identifier
+            (identifier)
+            (backslash_identifier)))))))
+
+================================================================================
+Cast with compound modifiers
+================================================================================
+
+main :: () {
+    a := cast,trunc(u8) x;
+    b := cast,force(U128) x;
+    c := cast,no_check,trunc(u8) x;
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (cast_expression
+            (identifier)
+            (identifier)))
+        (declaration
+          (identifier)
+          (cast_expression
+            (identifier)
+            (identifier)))
+        (declaration
+          (identifier)
+          (cast_expression
+            (identifier)
+            (identifier)))))))

@@ -291,6 +291,67 @@
                     "type": "SYMBOL",
                     "name": "_type"
                   }
+                },
+                {
+                  "type": "CHOICE",
+                  "members": [
+                    {
+                      "type": "FIELD",
+                      "name": "foreign",
+                      "content": {
+                        "type": "CHOICE",
+                        "members": [
+                          {
+                            "type": "PREC",
+                            "value": 1,
+                            "content": {
+                              "type": "SEQ",
+                              "members": [
+                                {
+                                  "type": "ALIAS",
+                                  "content": {
+                                    "type": "SYMBOL",
+                                    "name": "_foreign_keyword"
+                                  },
+                                  "named": false,
+                                  "value": "#foreign"
+                                },
+                                {
+                                  "type": "FIELD",
+                                  "name": "library",
+                                  "content": {
+                                    "type": "CHOICE",
+                                    "members": [
+                                      {
+                                        "type": "SYMBOL",
+                                        "name": "identifier"
+                                      },
+                                      {
+                                        "type": "SYMBOL",
+                                        "name": "scoped_identifier"
+                                      }
+                                    ]
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "type": "ALIAS",
+                            "content": {
+                              "type": "SYMBOL",
+                              "name": "_foreign_keyword"
+                            },
+                            "named": false,
+                            "value": "#foreign"
+                          }
+                        ]
+                      }
+                    },
+                    {
+                      "type": "BLANK"
+                    }
+                  ]
                 }
               ]
             }
@@ -354,6 +415,10 @@
         {
           "type": "SYMBOL",
           "name": "identifier"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "backslash_identifier"
         },
         {
           "type": "SYMBOL",
@@ -3161,6 +3226,18 @@
       "type": "SEQ",
       "members": [
         {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": "`"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
           "type": "STRING",
           "value": "return"
         },
@@ -3609,6 +3686,10 @@
         {
           "type": "SYMBOL",
           "name": "identifier"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "backslash_identifier"
         },
         {
           "type": "SYMBOL",
@@ -4392,8 +4473,21 @@
                     "value": ","
                   },
                   {
-                    "type": "STRING",
-                    "value": "no_check"
+                    "type": "CHOICE",
+                    "members": [
+                      {
+                        "type": "STRING",
+                        "value": "no_check"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "trunc"
+                      },
+                      {
+                        "type": "STRING",
+                        "value": "force"
+                      }
+                    ]
                   }
                 ]
               },
@@ -4724,8 +4818,17 @@
             "type": "FIELD",
             "name": "field",
             "content": {
-              "type": "SYMBOL",
-              "name": "identifier"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "identifier"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "backslash_identifier"
+                }
+              ]
             }
           }
         ]
@@ -7153,10 +7256,6 @@
                   },
                   {
                     "type": "STRING",
-                    "value": "noslash"
-                  },
-                  {
-                    "type": "STRING",
                     "value": "\\%"
                   }
                 ]
@@ -7756,6 +7855,10 @@
               {
                 "type": "STRING",
                 "value": "initializer_of"
+              },
+              {
+                "type": "STRING",
+                "value": "#procedure_name"
               }
             ]
           }
@@ -7765,12 +7868,20 @@
           "value": "("
         },
         {
-          "type": "FIELD",
-          "name": "argument",
-          "content": {
-            "type": "SYMBOL",
-            "name": "_expression"
-          }
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "FIELD",
+              "name": "argument",
+              "content": {
+                "type": "SYMBOL",
+                "name": "_expression"
+              }
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
         },
         {
           "type": "STRING",
@@ -8378,8 +8489,17 @@
             "type": "FIELD",
             "name": "name",
             "content": {
-              "type": "SYMBOL",
-              "name": "identifier"
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "SYMBOL",
+                  "name": "identifier"
+                },
+                {
+                  "type": "SYMBOL",
+                  "name": "backslash_identifier"
+                }
+              ]
             }
           }
         ]
@@ -8585,6 +8705,10 @@
     {
       "type": "SYMBOL",
       "name": "_error_sentinel"
+    },
+    {
+      "type": "SYMBOL",
+      "name": "backslash_identifier"
     }
   ],
   "inline": [
