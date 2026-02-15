@@ -118,7 +118,7 @@ main :: () {
           (identifier)
           (block
             (return_statement
-              (string_literal))))))))
+              (string_literal (string_content)))))))))
 
 ================================================================================
 Bake arguments
@@ -841,7 +841,7 @@ MyStruct :: struct {
           (identifier)
           (block
             (return_statement
-              (string_literal))))))))
+              (string_literal (string_content)))))))))
 
 ================================================================================
 For loop with conditional modifiers comma separated

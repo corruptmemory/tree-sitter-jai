@@ -27,13 +27,13 @@ main :: () {
               (call_expression
                 (identifier)
                 (argument_list
-                  (string_literal)))))
+                  (string_literal (string_content))))))
           (block
             (expression_statement
               (call_expression
                 (identifier)
                 (argument_list
-                  (string_literal))))))))))
+                  (string_literal (string_content)))))))))))
 
 ================================================================================
 If with bare body using then
@@ -59,7 +59,7 @@ main :: () {
             (call_expression
               (identifier)
               (argument_list
-                (string_literal)))))))))
+                (string_literal (string_content))))))))))
 
 ================================================================================
 If case (switch)
@@ -92,20 +92,20 @@ main :: () {
               (call_expression
                 (identifier)
                 (argument_list
-                  (string_literal)))))
+                  (string_literal (string_content))))))
           (case_clause
             (integer_literal)
             (expression_statement
               (call_expression
                 (identifier)
                 (argument_list
-                  (string_literal)))))
+                  (string_literal (string_content))))))
           (case_clause
             (expression_statement
               (call_expression
                 (identifier)
                 (argument_list
-                  (string_literal))))))))))
+                  (string_literal (string_content)))))))))))
 
 ================================================================================
 For loop with block
@@ -396,7 +396,7 @@ main :: () {
               (call_expression
                 (identifier)
                 (argument_list
-                  (string_literal))))))))))
+                  (string_literal (string_content)))))))))))
 
 ================================================================================
 For with named iterator (for-expansion)
@@ -490,7 +490,7 @@ main :: () {
             (call_expression
               (identifier)
               (argument_list
-                (string_literal)))))))))
+                (string_literal (string_content))))))))))
 
 ================================================================================
 For range with arithmetic

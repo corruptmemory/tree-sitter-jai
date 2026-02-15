@@ -222,11 +222,12 @@ All generated files (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) 
 - **ABI 14** (no `tree-sitter.json`) only generates `src/grammar.json` — fast but useless for testing
 - Adding complex rules to `_expression` or `_type` can cause state explosion (>10 min, sometimes never completes)
 - Known state explosion: `struct_definition` or `enum_definition` in `_expression`/`_type` contexts
-- **Parse table limit**: Max 65535 state IDs. Current grammar at STATE_COUNT=38,899 with 42 GLR conflicts (~95MB parser.c).
+- **Parse table limit**: Max 65535 state IDs. Current grammar at STATE_COUNT=39,630 with 42 GLR conflicts (~111MB parser.c).
   - **Expression alternative reduction** (Phase 3): Consolidated `_expression` from 49→39 alternatives. The `token(choice(...))` technique reduced generation time from ~6 min to ~4.5 min (25% improvement). See "Expression Consolidation" section below.
   - **Conflict reduction** (Phase 3): Removed 9 conflicts (52→43) by reverting comma-less for modifiers (-5) and simplifying using_filter_args to parenthesized-only (-4). This reduced parser.c from 117MB to 103MB (12%).
   - **Pass 3 improvements**: Added backslash identifiers (external scanner, +50 states), backtick return (+12 states), `xx,trunc`/`xx,force`, `#procedure_name()`, `#elsewhere` on variables, here-string fixes. Net result: -1,171 states from Pass 2 (40,070 → 38,899).
-  - **Still blocked** (exceed 65535 action limit or require conflict changes): `#overlay` struct directive (67,759 actions), `#align` field suffix (78,465 actions), `operator_name` in `scoped_identifier`, `$T/.[types]` polymorphic constraint, anonymous struct/enum in type positions.
+  - **Pass 4 improvements**: Fixed `//` in string literals (+0 states), `#add_context :: constant` (+91), `#if then stmt` (included), `#foreign lib "link_name"` (+640). Net: +731 states from Pass 3 (38,899 → 39,630).
+  - **Still blocked** (exceed 65535 action limit or require conflict changes): `#overlay` struct directive (67,759 actions), `#align` field suffix (78,465 actions), `operator_name` in `scoped_identifier`, `$T/.[types]` polymorphic constraint, anonymous struct/enum in type positions, named returns in `#type` proc types (75,870 actions), `#foreign` in `procedure_type` (79,586 actions).
 
 ## Architecture
 
@@ -258,6 +259,7 @@ All generated files (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) 
 - **Consolidation without `token()` is counterproductive**: Merging 9 alternatives without using `token()` actually INCREASED generation time (7:45 vs 6:00). The parser generator uses heuristics that break down when the internal structure changes.
 - **Odin is the closest baseline**: 960 lines, 11 prec levels, no scanner, similar language semantics
 - **Inline rules aggressively**: Reference grammars use `inline` heavily to collapse intermediate nodes and reduce states
+- **D-style expression hierarchy has diminishing returns for Jai**: Restricting postfix ops to `_unary_expr` (excluding binary/assignment/range) yields only 9.3% state reduction — far below the 50-75% estimate. The savings are real but offset by new GLR conflicts needed. The hierarchy also breaks `identifier = expr` conflict resolution (named arguments, field initializers, etc. get parsed as assignment_expression). D avoids this because it uses inline named-argument syntax, not separate conflicting rules.
 
 ### Expression Consolidation (Phase 3 optimization)
 
@@ -285,6 +287,16 @@ Reduced `_expression` from 49 to 39 direct alternatives by consolidating rarely-
 | 7 | Group via private sub-rule | 42 | 7:58 | 36,287 | 102MB |
 | 8 | `token(choice(...))` for constants | 44 | **4:30** | 36,835 | 98MB |
 | 9 | token() + consolidated builtins | 39 | **4:27** | 36,735 | 95MB |
+
+### Generation Time Experiment Results (Phase 4 — D-style hierarchy)
+
+| # | Approach | Alternatives | Time | States | Size | Tests |
+|---|---------|-------------|------|--------|------|-------|
+| Baseline (Pass 4) | — | 39 | 5:03 | 39,630 | 111MB | 313 pass |
+| 10 | D-style `_unary_expr` (inlined) | 39 (5+34) | 6:01 | 35,937 | 108MB | 297 pass (16 fail) |
+| 11 | D-style without `assignment_expression` | 38 (4+34) | 7:06 | — | — | OVERFLOW (68,031) |
+
+**Key finding**: The D-style hierarchy reduces states by 9.3% but breaks GLR conflict resolution for `identifier = expr` patterns throughout the grammar. The approach requires 12 new conflict declarations and still produces 16 test failures. Not viable without restructuring how Jai handles named arguments, field initializers, and directive parameters.
 
 ### Conflict Reduction Playbook (proven strategies)
 1. **Remove optional syntax variants**: Making comma optional between for modifiers created 5 conflicts for 1 module file. Not worth the cost.
@@ -469,29 +481,36 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 
 ## Testing Status
 
-- **Test corpus**: 307 tests passing (9 skipped) across 11 files: advanced_features, control_flow, declarations, directives, enums, expressions, milestones, modules_and_imports, procedures, structs, types
+- **Test corpus**: 313 tests passing (9 skipped) across 11 files: advanced_features, control_flow, declarations, directives, enums, expressions, milestones, modules_and_imports, procedures, structs, types
 - **Highlight tests**: 4 files — basics.jai (38), advanced.jai (27), milestones.jai (57), comprehensive.jai (261) — **383 assertions total**
-- **how_to files**: **78/80** parsing clean — 97.5% (80 total files found via recursive scan)
+- **how_to files**: **78/80** parsing clean — 97.5%
   - FAIL: `044_using_advanced/main.jai` — `using,except .["x","y","z"]` array literal form (known limitation, removed to save 4 conflicts)
-  - FAIL: `160_type_restrictions.jai` — `Blentity(struct {...})` anonymous struct in type arg (state explosion, blocked)
-- **examples**: **61/83** parsing clean — 73.5%
-- **Standard library modules**: **70.8%** parsing clean (390/551)
-  - Comprehensive categorization of all 161 failing files (Pass 3 testing):
+  - FAIL: `160_type_restrictions.jai` — `Blentity(struct {...})` anonymous struct in type arg (MISSING node at line 247)
+- **examples**: **62/83** parsing clean — 74.7% (+1 from Pass 3)
+- **Standard library modules**: **71.1%** parsing clean (392/551, +2 from Pass 3)
+  - Comprehensive categorization of 159 failing files (Pass 4 testing, 21 categories):
 
     | Rank | Pattern | Files | Status |
     |------|---------|-------|--------|
-    | 1 | Anonymous `union { }` inline | 32 | BLOCKED — state explosion |
-    | 2 | Anonymous `enum { }` / `enum_flags { }` inline | 26 | BLOCKED — state explosion |
-    | 3 | Anonymous `struct { }` inline | 24 | BLOCKED — state explosion |
-    | 4 | Parenthesized call/type ambiguity | 16 | Parser limitation |
-    | 5 | Named return target `name=,` | 14 | Not in grammar |
-    | 6 | `#overlay` directive | 11 | BLOCKED — action overflow (67,759) |
-    | 7 | `cast(Type, value)` comma syntax | 9 | Not in grammar |
-    | 8 | `#Context` as type | 3 | Not in grammar |
-    | 9 | `#align N` declaration suffix | 3 | BLOCKED — action overflow (78,465) |
-    | 10 | `#no_aoc` as standalone block | 2 | Not in grammar |
-    | 11 | Backslash identifiers (residual) | 2 | External scanner edge cases |
-    | 12 | Novel constructs (15 patterns) | 19 | See session log |
+    | 1 | Anonymous struct/union/enum inline | ~72 | BLOCKED — state explosion |
+    | 2 | `name=,` / `name:,` return capture | ~13 | **NOVEL** — not in grammar |
+    | 3 | `#overlay` directive | ~12 | BLOCKED — action overflow (67,759) |
+    | 4 | `cast(Type)(expr)` parenthesized ambiguity | ~5-8 | Parser limitation |
+    | 5 | `#type_info_none` / `#type_info_no_size_complaint` | ~4 | **NOVEL** — struct directives |
+    | 6 | `#align N` field suffix | ~4 | BLOCKED — action overflow (78,465) |
+    | 7 | `#Context` as type | ~3 | **NOVEL** — compiler directive type |
+    | 8 | `#no_aoc` / `#no_abc` as block statement | ~2 | **NOVEL** — standalone block form |
+    | 9 | `@selector(name:)` Obj-C attribute | ~2 | **NOVEL** — iOS/macOS interop |
+    | 10 | Backslash identifiers (residual) | ~2 | External scanner edge cases |
+    | 11 | `$T/.[types]` polymorphic constraint | ~2 | BLOCKED — spread conflict |
+    | 12 | `<<` prefix dereference | ~2 | BLOCKED — action overflow (78,534) |
+    | 13 | Parameterized union | ~1 | **NOVEL** — `union(param:Type)` |
+    | 14 | `#type` with `#foreign` suffix | ~1 | **NOVEL** — foreign proc type |
+    | 15 | `if expr == {` case form (regular if) | ~1 | Need to verify support |
+    | 16 | `operator-` as expression value | ~1 | BLOCKED — grammar restructuring |
+    | 17 | Trailing dot float `0.` | ~1 | BLOCKED — breaks range `0..10` |
+    | 18 | `#type` with named returns | ~1 | BLOCKED — action overflow (75,870) |
+    | 19 | Cascading / indeterminate | ~15-20 | Likely caused by other categories |
 
 - **Compendium**: **12/15** parsing clean — 80%
   - FAIL: `13_advanced_operators.jai` — `<<` prefix dereference (deprecated in 0.2.022)
@@ -501,8 +520,8 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 ## Known Limitations
 
 - **Anonymous struct/enum in type argument position**: `Blentity(struct {...})` causes parser state explosion. Cannot add `struct_definition` or `union_definition` to `_expression` or `_type` contexts.
-- **Parser generation time**: ~4.5 minutes for full generation due to ~95MB parser.c (38,899 states)
-- **Parse table action limit**: Max 65,535 actions per state. Current: 38,899 states with 42 GLR conflicts.
+- **Parser generation time**: ~5 minutes for full generation due to ~111MB parser.c (39,630 states)
+- **Parse table action limit**: Max 65,535 actions per state. Current: 39,630 states with 42 GLR conflicts.
 - **`#overlay` struct directive**: Aliases field over another's memory. Adding to `_struct_member` causes 67,759 actions overflow.
 - **`#align N` field suffix**: Adding as struct_field suffix causes 78,465 actions overflow plus unresolvable conflicts with `declaration` rule.
 - **`$T/.[types]` polymorphic constraint**: Array literal syntax for type constraint. Causes conflicts with spread operator.
@@ -511,14 +530,180 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 - **Braceless if condition boundary**: `if a + b > c { }` may misparse — parser commits to condition=`a` at `+` token, treating `+b > c { }` as braceless body.
 - **using,except bare identifier form**: `using,except NAMES` (bare identifier) removed to save 4 GLR conflicts. Only parenthesized form `using,except(x,y,z)` supported.
 - **`cast(Type, value)` comma syntax**: Comma-separated cast form. Not yet in grammar.
-- **Named return target destructuring**: `name=, output := func()` — targets specific named returns. Not yet in grammar.
-- **`//` in string literals**: Tree-sitter's lexer interprets `//` inside double-quoted strings as line comments, causing cascading parse errors (e.g., `"path//"`, `"// comment text\n"`). Affects ~2 module files.
+- **Named return target destructuring**: `name=, output := func()` and `name:, x = func()` — selective return value capture/discard. Not yet in grammar. ~13 module files affected.
 - **Trailing dot float literals**: `0.` and `2340.` (no digits after decimal) cannot be added — lexer would greedily consume `0.` as float, breaking `0..10` range expressions.
-- **`#if expr then stmt`**: Single-line form of static `#if` with `then` keyword (distinct from `#ifx`). Not yet in grammar.
-- **`#add_context :: constant`**: Constant binding form of `#add_context`. Grammar only supports `:` and `:=`. Not yet in grammar.
-- **Named returns in `#type` procedure types**: `#type (x: int) -> result: int, ok: bool` — named returns in procedure type signatures. Not yet in grammar.
+- **Named returns in `#type` procedure types**: `#type (x: int) -> result: int, ok: bool` — named returns in procedure type signatures cause action overflow (75,870 > 65,535).
+- **`#foreign` in `procedure_type`**: Adding `#foreign` modifier to procedure types causes action overflow (79,586 > 65,535).
+- **`#foreign link_name` in variable declarations**: Adding link_name to variable declaration foreign field causes action overflow (65,833 > 65,535, only 298 over).
+- **`#type_info_none` / `#type_info_no_size_complaint`**: Struct directives not yet in grammar. ~4 module files affected.
+- **`#Context` as type**: Compiler directive resolving to Context type, used in `cast(*#Context)` and `type_info(#Context)`. Not yet in grammar. ~3 files affected.
+- **`#no_aoc` / `#no_abc` as standalone block**: Currently only supported as loop-body directive. Standalone `#no_aoc { stmts }` form not yet in grammar. ~2 files affected.
+- **`@selector(name:)` Objective-C attribute**: Appears after procedure body close brace in iOS/macOS interop. Not yet in grammar.
+- **Parameterized union**: `union(param:Type=default) { }` — union with compile-time parameters. Not yet in grammar.
+- **`if expr == {` case form**: Switch-like case form on regular `if` (not just static `#if`). Need to verify support.
+- **D-style expression hierarchy**: Restricting postfix operations (call, field, index) to reference `_unary_expr` instead of `_expression` achieves 9.3% state reduction (39,630→35,937) but creates cascading GLR conflict issues. Assignment expressions in `_expression` become first-level alternatives, changing conflict resolution behavior. 16 test failures result from `identifier = expr` contexts (named_argument, field_initializer, directive_params, etc.) being parsed as `assignment_expression`. Removing `assignment_expression` from `_expression` causes action overflow (68,031 > 65,535).
 
 ## Session Log
+
+### 2026-02-15 — Testing Against Sample Jai Files (Pass 4, Step 3)
+
+**Context**: Final step of the fourth iteration. Parser includes Pass 4 changes: `//` in string literals fix, `#add_context :: constant`, `#if then stmt`, `#foreign lib "link_name"`.
+
+**Results summary**:
+
+| Source | Pass | Total | Rate | Change vs Pass 3 |
+|--------|------|-------|------|-------------------|
+| how_to/ (recursive) | 78 | 80 | 97.5% | +0 |
+| examples/ (recursive) | 62 | 83 | 74.7% | +1 |
+| modules/ (recursive) | 392 | 551 | 71.1% | +2 |
+| compendium/ | 12 | 15 | 80.0% | +0 |
+| Test corpus | 313 | 322 | 97.2% | +6 |
+| Highlight assertions | 383 | 383 | 100% | +0 |
+
+**Novel constructs discovered in Pass 4 testing** (10 new patterns):
+
+| # | Construct | Files | Difficulty | Priority |
+|---|-----------|-------|------------|----------|
+| 1 | `name=,` / `name:,` return capture | ~13 | MEDIUM | **HIGH** — most impactful |
+| 2 | `#type_info_none` / `#type_info_no_size_complaint` struct directives | ~4 | LOW | MEDIUM |
+| 3 | `#Context` as type name | ~3 | LOW | MEDIUM |
+| 4 | `#no_aoc` / `#no_abc` as standalone block | ~2 | LOW | LOW |
+| 5 | `@selector(name:)` Obj-C attribute | ~2 | LOW-MED | LOW |
+| 6 | Backtick for-loop variable naming | ~1 | LOW | LOW |
+| 7 | Parameterized union `union(param:Type)` | ~1 | LOW | LOW |
+| 8 | `#type` with `#foreign` suffix | ~1 | LOW | LOW |
+| 9 | `if expr == {` case form (regular if) | ~1 | LOW | LOW |
+| 10 | Trailing dot float `0.` | ~1 | UNFIXABLE | N/A |
+
+**Potential improvement analysis** (if ALL fixable patterns implemented):
+- ~72 files BLOCKED by structural limits (anon types, #overlay, #align, action overflows)
+- ~25+ files potentially fixable with grammar additions (return capture: ~13, struct directives: ~4, #Context: ~3, block #no_aoc: ~2, others: ~3)
+- ~15-20 files cascading/indeterminate
+- Theoretical ceiling: ~420-430/551 (~77-78%)
+
+**Root cause analysis — why novel constructs escaped Deep Learning Pass 4**:
+1. **`name=,` / `name:,` return capture**: This is a rarely-used destructuring feature where specific return values are reassigned or discarded. Cheatsheet documented multiple return values and `success=` notation but not the `,` separator form that mixes with regular assignment targets. Need to grep for `=,` and `:,` patterns in distribution.
+2. **`#type_info_none` / `#type_info_no_size_complaint`**: These are struct-level compiler directives specific to the type info system. They appear only in runtime internals and foreign binding code. Need to grep for `#type_info` prefix in modules.
+3. **`#Context` as type**: This compiler intrinsic was known conceptually but not catalogued as something used in `cast()` and `type_info()` positions. Need to grep for `#Context` across distribution.
+4. **Other patterns**: Low-frequency patterns (1-2 files each) found only in specialized modules (Obj-C interop, advanced hash tables, etc.).
+
+**Corrective actions for next Deep Learning pass**:
+- Grep for `=,` and `:,` patterns to fully document return capture syntax
+- Grep for `#type_info_` prefix to find all struct directive variants
+- Grep for `#Context` to document all usage patterns
+- Check `if expr == {` case form support for regular (non-static) if statements
+- Examine parameterized union syntax in depth
+
+### 2026-02-15 — Parser Development Pass 4: Phase 1 + Phase 2
+
+**Context**: Fourth pass through the three-step cycle. Deep Learning (both tracks) completed in parallel first.
+
+**Phase 1: Grammar changes implemented successfully**:
+
+| Feature | Approach | States Impact | Notes |
+|---------|----------|---------------|-------|
+| `//` in string literals fix | `token.immediate(prec(1, /[^"\\\n]+/))` with `string_content` alias | +0 | Zero state cost, 7 test files updated for new node |
+| `#add_context :: constant` | Added `seq('::', field('value', $._expression))` to `add_context_directive` | +91 | |
+| `#if cond then stmt` | Added `seq('then', field('consequence', $._statement))` alternative | (included above) | |
+| `#foreign lib "link_name"` (procedures) | Added `optional(field('link_name', $.string_literal))` to foreign choice | +640 | Only for procedure_definition |
+
+**Phase 1: Grammar changes attempted and reverted** (action overflow):
+
+| Feature | Action Count | Over Limit | Notes |
+|---------|-------------|------------|-------|
+| Named returns in `#type` procedure types | 75,870 | +10,335 | `$.return_type` in `procedure_type` |
+| `#foreign` in `procedure_type` | 79,586 | +14,051 | `#foreign` as procedure_type modifier |
+| `#foreign link_name` in variable declarations | 65,833 | +298 | Tantalizingly close (298 over!) |
+
+**Phase 2: D-style expression hierarchy experiment** (REVERTED):
+
+Tested the D grammar's approach of restricting postfix operations to reference `_unary_expr` (34 alternatives) instead of `_expression` (39 alternatives). Removed binary_expression, assignment_expression, range_expression, ifx_expression, lambda_expression from postfix positions.
+
+Results: 35,937 states (9.3% reduction from 39,630), but 16 test failures. Root cause: restructuring `_expression` from flat 39-alternative rule to hierarchical `choice(5 top-level + inlined _unary_expr)` changes how tree-sitter resolves GLR conflicts. Specifically, `identifier = expr` patterns (named_argument, field_initializer, directive_params entries, struct_field_override, assignment_statement) get parsed as `assignment_expression` because it becomes a first-level alternative in `_expression`.
+
+Required 12 new conflict declarations: `[$._expression, $.array_literal]`, `[$._expression, $.array_literal, $._type]`, `[$._expression, $.named_argument]`, `[$._expression, $.insert_params]`, `[$.field_expression, $.scoped_identifier]`, `[$.declaration, $._expression, $.array_literal]`, `[$._expression, $.directive_params]`, `[$._expression, $.struct_field_override]`, `[$.argument_list, $.parameterized_type]`, etc. While 18 existing conflicts became unnecessary (hierarchy eliminated those ambiguities), the net effect was negative due to the 16 test failures.
+
+Attempting to fix by removing `assignment_expression` from `_expression` entirely caused action overflow (68,031 > 65,535).
+
+**Conclusion**: The D-style hierarchy is not viable for Jai's grammar without major restructuring of how named arguments, field initializers, and directive parameters handle `identifier = expression` patterns. D avoids the issue entirely because it uses inline `optional(seq(identifier, '='))` syntax for named arguments rather than a separate conflicting rule.
+
+**Test corpus**: 313 passing (was 307), 9 skipped — added 6 new tests for Phase 1 features
+**Parser stats**: 39,630 states, 42 GLR conflicts, ~111MB parser.c, ~5:03 generation
+**Highlight tests**: All 383 assertions pass
+
+### 2026-02-15 — Deep Learning Pass 4: Jai Programming Language
+
+**Context**: Fourth pass. Focused on 6 corrective areas from Pass 3 testing plus general scanning.
+
+**Significant gaps filled** (14 new cheatsheet entries):
+- `#run -> Type { ... }` — inline compile-time block with return type (9+ files, major gap)
+- `using Name :: #import "Module"` — using with import declarations (fundamental pattern, major gap)
+- `#type` with `#c_call`, `#cpp_method`, `#foreign`, named returns (4 entries)
+- `#foreign lib "link_name"` and `#foreign "string"` custom link name forms
+- Standalone `#library` without name binding
+- `#add_context` with anonymous struct types
+- Multiple struct modifiers combined on single struct
+- `//` in string literals documented as tree-sitter limitation
+- `#entry_point`, `#no_call` internal compiler modifiers noted
+
+**Root cause analysis**: Prior passes treated directives as individual tokens rather than studying combinatorial interactions. The pattern `modifier + name :: directive` (using + import) and `directive -> type { block }` (#run with return type) are compound forms where each piece was known but combinations were not catalogued.
+
+**Skill materials updated**: `~/.claude/skills/jai-language/references/cheatsheet.md` — 8 edits across #run forms, #library forms, #import with using, struct modifiers, #type details, #foreign forms, deprecated features, tree-sitter `//` note.
+
+### 2026-02-15 — Deep Learning Pass 4: Tree-Sitter Grammar Development
+
+**Context**: Fourth pass of Deep Learning focused exclusively on tree-sitter grammar development. Three critical focus areas from Pass 3: (1) `//` in string literals bug, (2) state count optimization, (3) action overflow workarounds.
+
+**Finding 1: `//` in String Literals — ROOT CAUSE IDENTIFIED AND FIX DOCUMENTED**
+
+The Jai grammar's `string_literal` uses a bare regex `/[^"\\]+/` for string content. EVERY other reference grammar (C, Go, Rust, Odin, Zig, D) uses `token.immediate(prec(1, /[^"\\\n]+/))`. The three essential elements:
+- `token.immediate` prevents extras (comments) from being matched before string content
+- `prec(1, ...)` gives higher lexical precedence than the comment token (default 0)
+- `\n` in exclusion prevents cross-line consumption, improving error recovery
+
+**Fix** (1-line change to grammar.js):
+```javascript
+// BEFORE (broken):
+string_literal: $ => seq('"', repeat(choice($.escape_sequence, /[^"\\]+/)), '"'),
+// AFTER (fixed):
+string_literal: $ => seq('"', repeat(choice(
+  $.escape_sequence,
+  alias(token.immediate(prec(1, /[^"\\\n]+/)), $.string_content),
+)), '"'),
+```
+
+Alternative: Add `STRING_CONTENT` as external scanner token (Rust pattern) for bulletproof handling.
+
+**Finding 2: Large State Analysis**
+
+Fresh benchmark confirms: 38,899 states, 22,516 large states (57.9%), 334 symbols, 113MB parser.c, ~4:16 generation. Jai's large state table (22,516 x 334 x 2 = 15 MB) is 7x larger than its nearest competitor (Swift at 2.1 MB). States are classified as "large" when they have >min(64, SYMBOL_COUNT/2) entries. With SYMBOL_COUNT=334, the threshold is 64.
+
+**Finding 3: D Grammar Deep Dive — Why D has 42 conflicts but 4.8x fewer states**
+
+D and Jai both have 42 GLR conflicts, but D has only 8,061 states (vs Jai's 38,899). The key difference: D uses a 3-level expression hierarchy where `call_expression`, `property_expression`, and `cast_expression` reference `$._unary_expr` (mid level), NOT `$._expr` (top level). This genuinely separates conflict domains because postfix operations can only chain off unary/primary expressions.
+
+**Finding 4: Zig Hierarchy Clarification**
+
+Contrary to Pass 3 assumptions, Zig's `call_expression` DOES reference `$.expression` (top level). But the hierarchy still works because type-construction rules (`pointer_type`, `slice_type`, `array_type`) reference `$.type_expression` (mid level). This creates enough state sharing for 1,836 states despite 109 reachable alternatives.
+
+**Finding 5: Action Overflow — External Scanner Strategy Validated**
+
+Confirmed that tree-sitter 0.27.0 retains the same `u16::MAX` (65,535) limit. The external scanner approach for `<<` prefix dereference is the correct solution: scanner produces `PREFIX_DEREF` token when `valid_symbols[PREFIX_DEREF]` is true (at expression start positions), returns false otherwise (letting internal lexer handle `<<` as binary shift). Zero additional parser states.
+
+Also documented "catch-all directive" pattern for `#overlay`/`#align`/`#elsewhere`: consolidate into single `struct_directive` rule with `token(choice(...))`, adding 1 alternative instead of 3.
+
+**Finding 6: Tree-sitter 0.27.0 — No Help for Our Problems**
+
+Cloned repo is 0.27.0 (vs 0.26.5 installed). Same ABI 15, same `u16::MAX` action limit, same `SMALL_STATE_THRESHOLD = 64`, same `OptLevel::MergeStates` as only optimization. No changes that would help with state count or action overflow.
+
+**Skill materials updated**:
+- `~/.claude/skills/tree-sitter-grammar/references/cheatsheet.md` — Added: String Literal vs Comment Priority section (complete with reference grammar survey), action overflow workarounds (external scanner detailed example, catch-all directive pattern), large state analysis (how states are classified, large-state table size comparison), D grammar hierarchy deep dive, Zig hierarchy clarification, tree-sitter 0.27.0 version notes, updated benchmark with current Jai stats
+
+**Priority action items for Parser Development Pass 4**:
+1. **FIX `//` in string literals** — Change string_literal regex to `token.immediate(prec(1, /[^"\\\n]+/))`. Simple, high confidence.
+2. **Implement `<<` prefix dereference via external scanner** — Add `PREFIX_DEREF` token. Unlocks ~2 module files.
+3. **Experiment with D-style expression hierarchy** — Create `_postfix_expression` with call/field/index, have call_expression reference it. Could reduce states by 50-75%.
+4. **Try catch-all `struct_directive`** — Single alternative for `#overlay`/`#align`/`#elsewhere` in struct bodies. Could unlock ~14-17 module files.
 
 ### 2026-02-15 — Testing Against Sample Jai Files (Pass 3, Step 3)
 

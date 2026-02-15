@@ -42,7 +42,7 @@ main :: () {
           (call_expression
             (identifier)
             (argument_list
-              (string_literal))))))))
+              (string_literal (string_content)))))))))
 
 ================================================================================
 Index expression
@@ -366,7 +366,7 @@ main :: () {
         (declaration
           (identifier)
           (char_expression
-            (string_literal)))))))
+            (string_literal (string_content))))))))
 
 ================================================================================
 Caller location
@@ -688,3 +688,23 @@ main :: () { ptr := *x; }
           (identifier)
           (pointer_type
             (identifier)))))))
+
+================================================================================
+String literal with double slashes
+================================================================================
+
+main :: () {
+    x := "hello // world";
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (declaration
+          (identifier)
+          (string_literal (string_content)))))))

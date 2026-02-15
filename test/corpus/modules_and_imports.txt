@@ -8,7 +8,7 @@ Basic import
 
 (source_file
   (import_directive
-    path: (string_literal)))
+    path: (string_literal (string_content))))
 
 ================================================================================
 Import with using modifier
@@ -21,7 +21,7 @@ using #import "Basic";
 (source_file
   (import_directive
     (using_modifier)
-    path: (string_literal)))
+    path: (string_literal (string_content))))
 
 ================================================================================
 Import file variant
@@ -33,7 +33,7 @@ Import file variant
 
 (source_file
   (import_directive
-    path: (string_literal)))
+    path: (string_literal (string_content))))
 
 ================================================================================
 Import dir variant
@@ -45,7 +45,7 @@ Import dir variant
 
 (source_file
   (import_directive
-    path: (string_literal)))
+    path: (string_literal (string_content))))
 
 ================================================================================
 Import string variant
@@ -57,7 +57,7 @@ Import string variant
 
 (source_file
   (import_directive
-    path: (string_literal)))
+    path: (string_literal (string_content))))
 
 ================================================================================
 Named import expression
@@ -71,7 +71,7 @@ Basic :: #import "Basic";
   (declaration
     names: (identifier)
     value: (import_expression
-      path: (string_literal))))
+      path: (string_literal (string_content)))))
 
 ================================================================================
 Named import with using modifier
@@ -86,7 +86,7 @@ using Basic :: #import "Basic";
     (using_modifier)
     names: (identifier)
     value: (import_expression
-      path: (string_literal))))
+      path: (string_literal (string_content)))))
 
 ================================================================================
 Named import file variant
@@ -100,7 +100,7 @@ Utils :: #import,file "utils.jai";
   (declaration
     names: (identifier)
     value: (import_expression
-      path: (string_literal))))
+      path: (string_literal (string_content)))))
 
 ================================================================================
 Named import dir variant
@@ -114,7 +114,7 @@ Mod :: #import,dir "my_module";
   (declaration
     names: (identifier)
     value: (import_expression
-      path: (string_literal))))
+      path: (string_literal (string_content)))))
 
 ================================================================================
 Named import string variant
@@ -128,7 +128,7 @@ Str :: #import,string "inline_code";
   (declaration
     names: (identifier)
     value: (import_expression
-      path: (string_literal))))
+      path: (string_literal (string_content)))))
 
 ================================================================================
 Named import with module parameters
@@ -142,7 +142,7 @@ Hash :: #import "Hash_Table"(INITIAL_SIZE = 256);
   (declaration
     names: (identifier)
     value: (import_expression
-      path: (string_literal)
+      path: (string_literal (string_content))
       module_params: (directive_params
         name: (identifier)
         value: (integer_literal)))))
@@ -159,7 +159,7 @@ Basic :: #import "Basic"(VERBOSE=true);
   (declaration
     names: (identifier)
     value: (import_expression
-      path: (string_literal)
+      path: (string_literal (string_content))
       module_params: (directive_params
         name: (identifier)
         value: (boolean_literal)))))
@@ -174,7 +174,7 @@ Standalone import with module parameters
 
 (source_file
   (import_directive
-    path: (string_literal)
+    path: (string_literal (string_content))
     module_params: (directive_params
       name: (identifier)
       value: (integer_literal))))
@@ -191,7 +191,7 @@ Basic :: #import "Basic"()(MEMORY_DEBUGGER=true);
   (declaration
     names: (identifier)
     value: (import_expression
-      path: (string_literal)
+      path: (string_literal (string_content))
       module_params: (directive_params)
       program_params: (directive_params
         name: (identifier)
@@ -207,7 +207,7 @@ Load directive
 
 (source_file
   (load_directive
-    path: (string_literal)))
+    path: (string_literal (string_content))))
 
 ================================================================================
 Scope file directive
@@ -359,7 +359,7 @@ Module parameters with body block
         condition: (identifier)
         consequence: (block
           (import_directive
-            path: (string_literal)))))))
+            path: (string_literal (string_content))))))))
 
 ================================================================================
 Module parameters with two param lists (Basic-style)
@@ -395,7 +395,7 @@ Module parameters with two param lists and semicolon
       default: (boolean_literal))
     program_params: (module_param_list
       name: (identifier)
-      default: (string_literal))))
+      default: (string_literal (string_content)))))
 
 ================================================================================
 Foreign import basic
@@ -407,7 +407,7 @@ Foreign import basic
 
 (source_file
   (foreign_import_directive
-    path: (string_literal)))
+    path: (string_literal (string_content))))
 
 ================================================================================
 Foreign import system
@@ -419,7 +419,7 @@ Foreign import system
 
 (source_file
   (foreign_import_directive
-    path: (string_literal)))
+    path: (string_literal (string_content))))
 
 ================================================================================
 Foreign import header
@@ -431,7 +431,7 @@ Foreign import header
 
 (source_file
   (foreign_import_directive
-    path: (string_literal)))
+    path: (string_literal (string_content))))
 
 ================================================================================
 Placeholder directive
@@ -481,7 +481,7 @@ Program export with name
 
 (source_file
   (program_export_directive
-    (string_literal)))
+    (string_literal (string_content))))
 
 ================================================================================
 Multiple imports
@@ -495,11 +495,11 @@ Multiple imports
 
 (source_file
   (import_directive
-    path: (string_literal))
+    path: (string_literal (string_content)))
   (import_directive
-    path: (string_literal))
+    path: (string_literal (string_content)))
   (import_directive
-    path: (string_literal)))
+    path: (string_literal (string_content))))
 
 ================================================================================
 Typical module header with imports scope and load
@@ -517,14 +517,14 @@ Typical module header with imports scope and load
 
 (source_file
   (import_directive
-    path: (string_literal))
+    path: (string_literal (string_content)))
   (import_directive
-    path: (string_literal))
+    path: (string_literal (string_content)))
   (import_directive
-    path: (string_literal))
+    path: (string_literal (string_content)))
   (scope_directive)
   (load_directive
-    path: (string_literal)))
+    path: (string_literal (string_content))))
 
 ================================================================================
 Conditional load with static if
@@ -546,10 +546,10 @@ Conditional load with static if
         name: (identifier)))
     consequence: (block
       (load_directive
-        path: (string_literal)))
+        path: (string_literal (string_content))))
     alternative: (block
       (load_directive
-        path: (string_literal)))))
+        path: (string_literal (string_content))))))
 
 ================================================================================
 Scope file followed by declarations
@@ -630,11 +630,11 @@ Hash :: #import "Hash_Table";
   (declaration
     names: (identifier)
     value: (import_expression
-      path: (string_literal)))
+      path: (string_literal (string_content))))
   (declaration
     names: (identifier)
     value: (import_expression
-      path: (string_literal))))
+      path: (string_literal (string_content)))))
 
 ================================================================================
 Import inside static if
@@ -651,4 +651,4 @@ Import inside static if
     condition: (identifier)
     consequence: (block
       (import_directive
-        path: (string_literal)))))
+        path: (string_literal (string_content))))))

@@ -8,7 +8,7 @@ Import directive
 
 (source_file
   (import_directive
-    (string_literal)))
+    (string_literal (string_content))))
 
 ================================================================================
 Load directive
@@ -20,7 +20,7 @@ Load directive
 
 (source_file
   (load_directive
-    (string_literal)))
+    (string_literal (string_content))))
 
 ================================================================================
 Scope directive
@@ -74,13 +74,13 @@ Static if
         (call_expression
           (identifier)
           (argument_list
-            (string_literal)))))
+            (string_literal (string_content))))))
     (block
       (expression_statement
         (call_expression
           (identifier)
           (argument_list
-            (string_literal)))))))
+            (string_literal (string_content))))))))
 
 ================================================================================
 Assert directive
@@ -132,7 +132,7 @@ Foreign import directive
 
 (source_file
   (foreign_import_directive
-    (string_literal)))
+    (string_literal (string_content))))
 
 ================================================================================
 Placeholder directive
@@ -164,7 +164,7 @@ Static if with bare body
       (call_expression
         (identifier)
         (argument_list
-          (string_literal))))))
+          (string_literal (string_content)))))))
 
 ================================================================================
 Module parameters
@@ -218,7 +218,7 @@ main :: () { #assert x > 0 "x must be positive"; }
           (binary_expression
             (identifier)
             (integer_literal))
-          (string_literal))))))
+          (string_literal (string_content)))))))
 
 ================================================================================
 Caller code directive
@@ -415,3 +415,63 @@ END
 (source_file
   (import_directive
     (here_string)))
+
+================================================================================
+Add context directive with constant binding
+================================================================================
+
+#add_context _handler :: create_handler;
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (add_context_directive
+    (identifier)
+    (identifier)))
+
+================================================================================
+Static if with then keyword
+================================================================================
+
+main :: () {
+    #if DEBUG then print("debug");
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (static_if
+          (identifier)
+          (expression_statement
+            (call_expression
+              (identifier)
+              (argument_list
+                (string_literal (string_content))))))))))
+
+================================================================================
+Static if with then and else
+================================================================================
+
+main :: () {
+    #if WINDOWS then #load "win32.jai"; else #load "posix.jai";
+}
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list)
+      (block
+        (static_if
+          (identifier)
+          (load_directive
+            (string_literal (string_content)))
+          (load_directive
+            (string_literal (string_content))))))))

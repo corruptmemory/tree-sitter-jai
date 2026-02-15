@@ -480,7 +480,7 @@ main :: () {
           (call_expression
             (identifier)
             (argument_list
-              (string_literal)
+              (string_literal (string_content))
               (unary_expression
                 (identifier))
               (unary_expression
@@ -496,7 +496,7 @@ Import with string modifier
 
 (source_file
   (import_directive
-    (string_literal)))
+    (string_literal (string_content))))
 
 ================================================================================
 Using,except in parameter position
@@ -608,7 +608,7 @@ lib :: #library,system,no_dll "libcrypto";
   (declaration
     (identifier)
     (library_expression
-      (string_literal))))
+      (string_literal (string_content)))))
 
 ================================================================================
 Library with no_static_library modifier
@@ -622,7 +622,7 @@ Helper :: #library,no_static_library "helper";
   (declaration
     (identifier)
     (library_expression
-      (string_literal))))
+      (string_literal (string_content)))))
 
 ================================================================================
 Trailing comma in parameter list
@@ -697,7 +697,7 @@ main :: () { }
       (parameter_list)
       (block)))
   (program_export_directive
-    (string_literal)))
+    (string_literal (string_content))))
 
 ================================================================================
 Static if case form with else chain
@@ -724,14 +724,14 @@ Static if case form with else chain
       (declaration
         (identifier)
         (library_expression
-          (string_literal))))
+          (string_literal (string_content)))))
     (case_clause
       (unary_dot_expression
         (identifier))
       (declaration
         (identifier)
         (library_expression
-          (string_literal))))
+          (string_literal (string_content)))))
     (static_if
       (identifier)
       (case_clause
@@ -851,9 +851,9 @@ else             #load "generic.jai";
       (unary_dot_expression
         (identifier)))
     (load_directive
-      (string_literal))
+      (string_literal (string_content)))
     (load_directive
-      (string_literal))))
+      (string_literal (string_content)))))
 
 ================================================================================
 Exists expression
@@ -892,7 +892,7 @@ f :: () #deprecated "use g()" #foreign lib;
     (procedure_definition
       (parameter_list)
       (procedure_modifier
-        (string_literal))
+        (string_literal (string_content)))
       (identifier))))
 
 ================================================================================
@@ -947,7 +947,7 @@ lib :: #library,system,link_always "libm";
   (declaration
     (identifier)
     (library_expression
-      (string_literal))))
+      (string_literal (string_content)))))
 
 ================================================================================
 Add context with type inference
@@ -987,7 +987,7 @@ Mod :: #import "X"(A = 1, B = 2,);
   (declaration
     (identifier)
     (import_expression
-      (string_literal)
+      (string_literal (string_content))
       (directive_params
         (identifier)
         (integer_literal)
@@ -1223,7 +1223,7 @@ do_something :: () #no_context #elsewhere Helper;
   (declaration
     (identifier)
     (library_expression
-      (string_literal)))
+      (string_literal (string_content))))
   (declaration
     (identifier)
     (procedure_definition
@@ -1265,7 +1265,7 @@ operator- :: Basic.operator-;
   (declaration
     (identifier)
     (import_expression
-      (string_literal)))
+      (string_literal (string_content))))
   (declaration
     (operator_name)
     (scoped_identifier
@@ -1325,7 +1325,7 @@ main :: () {
               (call_expression
                 (identifier)
                 (argument_list
-                  (string_literal))))))))))
+                  (string_literal (string_content)))))))))))
 
 ================================================================================
 Autocast xx with trunc and force modifiers
@@ -1386,7 +1386,7 @@ stdin : *FILE #elsewhere libc;
   (declaration
     (identifier)
     (library_expression
-      (string_literal)))
+      (string_literal (string_content))))
   (declaration
     (identifier)
     (pointer_type

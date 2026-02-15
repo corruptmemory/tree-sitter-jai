@@ -19,6 +19,7 @@ main :: () {
             (identifier)
             (argument_list
               (string_literal
+                (string_content)
                 (escape_sequence)))))))))
 
 ================================================================================
@@ -207,7 +208,7 @@ GetLastError :: () -> u32 #foreign kernel32;
   (declaration
     (identifier)
     (library_expression
-      (string_literal)))
+      (string_literal (string_content))))
   (declaration
     (identifier)
     (procedure_definition
@@ -532,13 +533,58 @@ name :: () #cpp_return_type_is_non_pod #foreign lib;
   (declaration
     (identifier)
     (library_expression
-      (string_literal)))
+      (string_literal (string_content))))
   (declaration
     (identifier)
     (procedure_definition
       (parameter_list)
       (procedure_modifier)
       (identifier))))
+
+================================================================================
+Foreign procedure with link name
+================================================================================
+
+crt :: #library,system "msvcrt";
+c_malloc :: (size: u64) -> *void #foreign crt "malloc";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (library_expression
+      (string_literal (string_content))))
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list
+        (parameter
+          (identifier)
+          (identifier)))
+      (return_type
+        (pointer_type
+          (identifier)))
+      (identifier)
+      (string_literal (string_content)))))
+
+================================================================================
+Foreign procedure with link name only
+================================================================================
+
+write_string :: (s: string) #foreign "write_string";
+
+--------------------------------------------------------------------------------
+
+(source_file
+  (declaration
+    (identifier)
+    (procedure_definition
+      (parameter_list
+        (parameter
+          (identifier)
+          (identifier)))
+      (string_literal (string_content)))))
 
 ================================================================================
 Procedure modifier intrinsic

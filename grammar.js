@@ -397,7 +397,8 @@ export default grammar({
         field('body', $.block),
         seq(
           field('foreign', choice(
-            prec(1, seq(alias($._foreign_keyword, '#foreign'), field('library', choice($.identifier, $.scoped_identifier)))),
+            prec(1, seq(alias($._foreign_keyword, '#foreign'), field('library', choice($.identifier, $.scoped_identifier)), optional(field('link_name', $.string_literal)))),
+            prec(1, seq(alias($._foreign_keyword, '#foreign'), field('link_name', $.string_literal))),
             alias($._foreign_keyword, '#foreign'),
           )),
           repeat($.procedure_modifier),
@@ -1091,7 +1092,10 @@ export default grammar({
       seq(
         '#if',
         field('condition', $._expression),
-        field('consequence', choice($.block, seq($.declaration, ';'), $._statement)),
+        choice(
+          seq('then', field('consequence', $._statement)),
+          field('consequence', choice($.block, seq($.declaration, ';'), $._statement)),
+        ),
         optional(';'),  // consume trailing semicolon from braceless consequences (e.g. #load) before else
         optional(seq('else', field('alternative', choice($.block, $.static_if, seq($.declaration, ';'), $._statement)))),
       ),
@@ -1217,6 +1221,7 @@ export default grammar({
       choice(
         seq(':', field('type', $._type), optional(seq('=', field('default', $._expression)))),
         seq(':=', field('default', $._expression)),
+        seq('::', field('value', $._expression)),
       ),
       ';',
     ),
@@ -1310,7 +1315,7 @@ export default grammar({
       '"',
       repeat(choice(
         $.escape_sequence,
-        /[^"\\]+/,
+        alias(token.immediate(prec(1, /[^"\\\n]+/)), $.string_content),
       )),
       '"',
     ),
