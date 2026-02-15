@@ -30,6 +30,8 @@ This file supercedes the prior version of this file still found at [CLAUDE-OLD.m
 13. **Checkpoint discipline** — commit but don't push. Wait for further instruction at the end of a cycle.
 14. **Time tracking** — At the start of each cycle, record the wall clock time (`date +%s > /tmp/ts-jai-cycle-start`). Check elapsed time at every phase transition (`echo "Elapsed: $(( ($(date +%s) - $(cat /tmp/ts-jai-cycle-start)) / 60 )) minutes"`). If elapsed exceeds 2h30m, do NOT start a new phase — checkpoint and stop. The remaining 30 minutes is buffer for the checkpoint itself.
 15. **Cycle retrospective** — As part of each checkpoint, include a brief "process retrospective" in the Session Log: what worked well, what was inefficient, and concrete suggestions for improving the strategy/process in CLAUDE.md. Each cycle is a natural reflection point — capture observations while they're fresh rather than waiting for them to come up organically.
+16. **Minimal reproduction before full-grammar experiments** — Before spending more than 30 minutes on a structural grammar change (expression hierarchy, rule restructuring, etc.), build a minimal reproduction grammar that isolates the key interaction. For example, to test whether an expression hierarchy is compatible with braceless bodies, create a 50-line grammar with just expressions, if-statements, and braceless bodies. If the minimal grammar fails, the full grammar will too. This catches fundamental incompatibilities in 30 minutes instead of 2 hours.
+17. **Time allocation caps** — No single experiment or investigation should consume more than 40% of cycle time (~72 min). If an experiment isn't converging by that point, document findings, revert, and move to feature work. Shipping small improvements beats perfecting one speculative change.
 
 ## Strategy for building the tree-sitter parser for Jai
 
@@ -96,6 +98,8 @@ Two parallel tracks that must both complete before Parser Development begins.
 
 4. **Update skill documents** with findings. Include experiment results, reference grammar comparisons, and actionable strategies.
 
+5. **Incorporate experiment results before recommending.** Before writing priority recommendations for Parser Development, check the Session Log for experiment outcomes from the current or prior pass. Don't recommend approaches that have already been tested and failed (e.g., expression hierarchy after braceless body incompatibility was proven).
+
 ### Step 2: Parser Development
 
 **Gated:** Cannot begin until both Deep Learning tracks have concluded.
@@ -141,6 +145,8 @@ For each feature:
 4. If the cost is acceptable, keep it. If it causes overflow or excessive state growth, revert and document why.
 5. Run all tests. Fix any regressions before proceeding.
 
+**Quick-win batching:** Before tackling hard problems (GLR ambiguity, hierarchy restructuring), sweep through all changes that are likely to fit within the current action budget: single-alternative additions, precedence adjustments, `token(choice(...))` consolidations, and simple rule extensions. These accumulate real improvement with low risk. Save hard problems for Phase 3.
+
 **Exit criteria:** All prioritized features are implemented (or documented as blocked), all tests pass.
 
 #### Phase 3: Assumption Testing (Experimentation)
@@ -152,21 +158,24 @@ This phase is critical. Prior experiments proved that many intuitive assumptions
 - "Fewer conflict declarations = faster generation" → FALSE (minimal impact on time)
 - "Consolidating alternatives always helps" → FALSE (without `token()` it's counterproductive)
 - "Expression hierarchy gives 50-75% state reduction" → PARTIALLY FALSE (D-style gave only 9.3% for Jai due to conflict interactions)
+- "3-level expression hierarchy is the path forward" → FALSE (fundamentally incompatible with braceless body parsing — hierarchy eliminates GLR ambiguity that braceless bodies require)
 
 **Methodology — for each experiment:**
 1. **State the hypothesis** clearly (e.g., "Inlining `_declaration_value` will reduce states by 10%")
-2. **Design a minimal test** — change one thing, measure the effect
-3. **Measure:** generation time, state count, parser.c size, action entries, test pass/fail count
-4. **Document the result** in the Session Log, even if negative. Negative results are valuable — they prevent repeating failed experiments.
-5. **Revert if unsuccessful** — don't accumulate speculative changes
+2. **Build a minimal reproduction** — if the change is structural (affects expression hierarchy, conflict resolution, or rule relationships), create a stripped-down grammar (~50-100 lines) that isolates the interaction. Test the hypothesis there first. Skip this step only for localized changes (adding one alternative, adjusting precedence).
+3. **Design a minimal test on the full grammar** — change one thing, measure the effect
+4. **Measure:** generation time, state count, parser.c size, action entries, test pass/fail count
+5. **Document the result** in the Session Log, even if negative. Negative results are valuable — they prevent repeating failed experiments.
+6. **Revert if unsuccessful** — don't accumulate speculative changes
 
 **Experiment ideas to consider:**
 - Syntactical/conceptual collapse: can distinct constructs be grouped without losing highlighting quality?
 - Bold structural changes: what happens if you completely restructure how types vs expressions are distinguished?
 - Reference grammar techniques: can a pattern from Go/Rust/D/Odin be adapted?
 - Cost of specific conflicts: what's the marginal state cost of each GLR conflict declaration?
+- Restricted postfix operand: keep flat `_expression` but create subset rule for postfix operations only
 
-**Time box:** ~30-45 minutes of experimentation. Don't let this phase consume the entire cycle.
+**Time box:** ~30-45 minutes of experimentation, hard cap at 40% of cycle time. If you're past 10 generate-fix iterations without convergence, the approach likely has a fundamental problem — stop and document.
 
 **Exit criteria:** Experiments are documented. All tests still pass (revert anything that broke them). Useful findings are noted for the next Deep Learning cycle.
 
