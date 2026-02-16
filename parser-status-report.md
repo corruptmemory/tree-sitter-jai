@@ -196,7 +196,7 @@ This was tested in Pass 9 and confirmed as a dead end. Moving `unary_expression`
 |---------|--------|--------|---------|
 | [SogoCZE/tree-sitter-jai](https://github.com/SogoCZE/tree-sitter-jai) | Patrik Smělý | 3 commits, abandoned | Author built a handwritten parser ([jai_parser](https://github.com/SogoCZE/jai_parser)) in Jai instead |
 | [Pyromuffin/tree-sitter-jai](https://github.com/Pyromuffin/tree-sitter-jai) | Pyromuffin | 29 commits, stalled since 2022 | No README, no documentation |
-| This project | jim | 69/80 how_to (86%), 18K states | Furthest known attempt; hitting fundamental LR limits |
+| This project | corruptmemory | 69/80 how_to (86%), 18K states | Furthest known attempt; hitting fundamental LR limits |
 
 ### How Jai Tooling Actually Works
 
