@@ -204,7 +204,7 @@ The Jai ecosystem has converged on **handwritten parsers**:
 
 - **Jai compiler**: Hand-rolled recursive descent (by Jonathan Blow), arbitrary lookahead
 - **Jails LSP**: Uses [jai_parser](https://github.com/SogoCZE/jai_parser), a handwritten parser in Jai itself
-- **GitHub Linguist**: Uses a TextMate grammar from Jails for syntax highlighting ([PR #7202](https://github.com/github-linguist/linguist/pull/7202))
+- **GitHub Linguist**: Uses a TextMate grammar (originally from [onelivesleft/the-language](https://github.com/onelivesleft/the-language)) vendored via the Jails repo ([PR #7202](https://github.com/github-linguist/linguist/pull/7202))
 - **Emacs jai-mode**: Regex-based highlighting (no structural parsing)
 - **Sublime JaiTools**: TextMate grammar
 

@@ -69,7 +69,7 @@ The "States/Expr Alt" ratio is the telling metric. Most grammars generate ~20-40
 |------|------------|
 | Jai compiler | Hand-rolled recursive descent (Jonathan Blow) |
 | [Jails LSP](https://github.com/SogoCZE/Jails) | [Handwritten parser in Jai](https://github.com/SogoCZE/jai_parser) |
-| GitHub Linguist | TextMate grammar from Jails |
+| GitHub Linguist | TextMate grammar ([onelivesleft/the-language](https://github.com/onelivesleft/the-language)) vendored via Jails repo |
 | [SogoCZE/tree-sitter-jai](https://github.com/SogoCZE/tree-sitter-jai) | 3 commits, abandoned |
 | [Pyromuffin/tree-sitter-jai](https://github.com/Pyromuffin/tree-sitter-jai) | 29 commits, stalled since 2022 |
 
