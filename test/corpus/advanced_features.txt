@@ -388,12 +388,12 @@ operator *[] :: (a: MyArray, index: int) -> *int {
           (identifier)))
       (block
         (return_statement
-          (index_expression
-            (pointer_type
+          (pointer_type
+            (index_expression
               (scoped_identifier
                 (identifier)
-                (identifier)))
-            (identifier)))))))
+                (identifier))
+              (identifier))))))))
 
 ================================================================================
 Symmetric modifier on procedure
@@ -658,7 +658,7 @@ main :: () {
           (identifier)
           (cast_expression
             (pointer_type
-              (identifier))
+              (void_literal))
             (identifier)))))))
 
 ================================================================================

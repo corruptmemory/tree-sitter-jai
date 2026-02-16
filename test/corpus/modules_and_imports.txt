@@ -591,7 +591,7 @@ WriteFile :: (handle: HANDLE, buf: *void, count: u32) -> BOOL #foreign kernel32;
         (parameter
           name: (identifier)
           type: (pointer_type
-            type: (identifier)))
+            type: (void_literal)))
         (parameter
           name: (identifier)
           type: (identifier)))

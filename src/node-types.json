@@ -64,6 +64,10 @@
         "named": true
       },
       {
+        "type": "enum_definition",
+        "named": true
+      },
+      {
         "type": "field_expression",
         "named": true
       },
@@ -350,55 +354,7 @@
         "required": false,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -488,55 +444,7 @@
         "required": true,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -1084,55 +992,7 @@
         "required": true,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -1291,55 +1151,7 @@
         "required": false,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -1350,10 +1162,6 @@
         "types": [
           {
             "type": "_expression",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
             "named": true
           },
           {
@@ -1539,55 +1347,7 @@
         "required": false,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -2139,55 +1899,7 @@
         "required": false,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -2445,55 +2157,7 @@
         "required": false,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -2833,55 +2497,7 @@
         "required": false,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -2908,40 +2524,6 @@
     }
   },
   {
-    "type": "parameterized_type",
-    "named": true,
-    "fields": {
-      "name": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          }
-        ]
-      }
-    },
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
-        {
-          "type": "_expression",
-          "named": true
-        },
-        {
-          "type": "named_argument",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
     "type": "parenthesized_expression",
     "named": true,
     "fields": {},
@@ -2951,69 +2533,6 @@
       "types": [
         {
           "type": "_expression",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "parenthesized_type",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": false,
-      "required": true,
-      "types": [
-        {
-          "type": "array_type",
-          "named": true
-        },
-        {
-          "type": "compile_time_constant",
-          "named": true
-        },
-        {
-          "type": "enum_definition",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "intrinsic_call",
-          "named": true
-        },
-        {
-          "type": "parameterized_type",
-          "named": true
-        },
-        {
-          "type": "parenthesized_type",
-          "named": true
-        },
-        {
-          "type": "pointer_type",
-          "named": true
-        },
-        {
-          "type": "polymorphic_type",
-          "named": true
-        },
-        {
-          "type": "procedure_type",
-          "named": true
-        },
-        {
-          "type": "run_expression",
-          "named": true
-        },
-        {
-          "type": "scoped_identifier",
-          "named": true
-        },
-        {
-          "type": "type_variant",
           "named": true
         }
       ]
@@ -3060,55 +2579,7 @@
         "required": true,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -3124,60 +2595,12 @@
         "required": false,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
+            "type": "_expression",
             "named": true
           },
           {
             "type": "interface",
             "named": false
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
-            "named": true
           }
         ]
       },
@@ -3323,23 +2746,7 @@
       "required": false,
       "types": [
         {
-          "type": "array_type",
-          "named": true
-        },
-        {
-          "type": "compile_time_constant",
-          "named": true
-        },
-        {
-          "type": "enum_definition",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "intrinsic_call",
+          "type": "_expression",
           "named": true
         },
         {
@@ -3347,39 +2754,7 @@
           "named": true
         },
         {
-          "type": "parameterized_type",
-          "named": true
-        },
-        {
-          "type": "parenthesized_type",
-          "named": true
-        },
-        {
-          "type": "pointer_type",
-          "named": true
-        },
-        {
-          "type": "polymorphic_type",
-          "named": true
-        },
-        {
           "type": "procedure_modifier",
-          "named": true
-        },
-        {
-          "type": "procedure_type",
-          "named": true
-        },
-        {
-          "type": "run_expression",
-          "named": true
-        },
-        {
-          "type": "scoped_identifier",
-          "named": true
-        },
-        {
-          "type": "type_variant",
           "named": true
         }
       ]
@@ -3523,55 +2898,7 @@
         "required": false,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -3582,55 +2909,7 @@
       "required": false,
       "types": [
         {
-          "type": "array_type",
-          "named": true
-        },
-        {
-          "type": "compile_time_constant",
-          "named": true
-        },
-        {
-          "type": "enum_definition",
-          "named": true
-        },
-        {
-          "type": "identifier",
-          "named": true
-        },
-        {
-          "type": "intrinsic_call",
-          "named": true
-        },
-        {
-          "type": "parameterized_type",
-          "named": true
-        },
-        {
-          "type": "parenthesized_type",
-          "named": true
-        },
-        {
-          "type": "pointer_type",
-          "named": true
-        },
-        {
-          "type": "polymorphic_type",
-          "named": true
-        },
-        {
-          "type": "procedure_type",
-          "named": true
-        },
-        {
-          "type": "run_expression",
-          "named": true
-        },
-        {
-          "type": "scoped_identifier",
-          "named": true
-        },
-        {
-          "type": "type_variant",
+          "type": "_expression",
           "named": true
         }
       ]
@@ -4070,55 +3349,7 @@
         "required": false,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -4233,55 +3464,7 @@
         "required": false,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -4312,55 +3495,7 @@
         "required": true,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -4478,55 +3613,7 @@
         "required": false,
         "types": [
           {
-            "type": "array_type",
-            "named": true
-          },
-          {
-            "type": "compile_time_constant",
-            "named": true
-          },
-          {
-            "type": "enum_definition",
-            "named": true
-          },
-          {
-            "type": "identifier",
-            "named": true
-          },
-          {
-            "type": "intrinsic_call",
-            "named": true
-          },
-          {
-            "type": "parameterized_type",
-            "named": true
-          },
-          {
-            "type": "parenthesized_type",
-            "named": true
-          },
-          {
-            "type": "pointer_type",
-            "named": true
-          },
-          {
-            "type": "polymorphic_type",
-            "named": true
-          },
-          {
-            "type": "procedure_type",
-            "named": true
-          },
-          {
-            "type": "run_expression",
-            "named": true
-          },
-          {
-            "type": "scoped_identifier",
-            "named": true
-          },
-          {
-            "type": "type_variant",
+            "type": "_expression",
             "named": true
           }
         ]
@@ -4600,10 +3687,6 @@
       "types": [
         {
           "type": "_expression",
-          "named": true
-        },
-        {
-          "type": "enum_definition",
           "named": true
         },
         {

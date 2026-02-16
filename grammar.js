@@ -81,7 +81,7 @@ export default grammar({
   conflicts: $ => [
     [$.named_argument, $.assignment_expression],
     [$.source_file, $.declaration],
-    [$._expression, $._type],
+    [$.pointer_type, $.unary_expression],
     [$.polymorphic_type],
     [$.import_expression],
     [$.import_directive],
@@ -102,10 +102,11 @@ export default grammar({
     [$.procedure_type],
     // Braceless body ambiguity: GLR needed because unary operators (+, -, *, etc.)
     // after the condition/iterable expression could extend the expression or start the body.
-    [$.for_statement, $.unary_expression, $.call_expression],
-    [$.for_statement, $.unary_expression, $.field_expression],
-    [$.for_statement, $.unary_expression, $.index_expression],
-    [$.for_statement, $.unary_expression, $.struct_literal],
+    // pointer_type added because * can now also be pointer_type (not just unary_expression).
+    [$.for_statement, $.unary_expression, $.pointer_type, $.call_expression],
+    [$.for_statement, $.unary_expression, $.pointer_type, $.field_expression],
+    [$.for_statement, $.unary_expression, $.pointer_type, $.index_expression],
+    [$.for_statement, $.unary_expression, $.pointer_type, $.struct_literal],
     // != disambiguation: despite tree-sitter reporting these as "unnecessary", they are
     // required for the lexer to correctly tokenize != (vs ! as unary NOT). Without these,
     // `x := a != b` fails with ERROR at the ! character in ALL expression contexts.
@@ -113,6 +114,10 @@ export default grammar({
     [$.for_statement, $.unary_expression, $.binary_expression],
     [$.while_statement, $.unary_expression, $.binary_expression],
     [$.static_if, $.unary_expression, $.binary_expression],
+    [$.if_statement, $.pointer_type, $.binary_expression],
+    [$.for_statement, $.pointer_type, $.binary_expression],
+    [$.while_statement, $.pointer_type, $.binary_expression],
+    [$.static_if, $.pointer_type, $.binary_expression],
     [$._statement, $.for_statement],
     [$._statement, $.if_statement],
     [$._statement, $.while_statement],
@@ -120,17 +125,28 @@ export default grammar({
     [$.parameter_list, $.argument_list],
     [$.parameter_list, $.argument_list, $.procedure_type],
     [$.parameter_list, $.procedure_type],
-    [$._type, $.lambda_expression],
-    [$.procedure_type, $.parenthesized_type],
+    [$.procedure_type, $.parenthesized_expression],
     [$.procedure_type, $.argument_list],
     [$.struct_literal],
     [$.array_literal],
-    [$.argument_list, $.parenthesized_expression],
+    [$.argument_list, $.parenthesized_expression, $.procedure_type],
     [$._expression, $.field_initializer],
-    [$._expression, $.lambda_expression, $._type],
-    [$._expression, $.parameterized_type],
+    [$._expression, $.lambda_expression],
     [$.procedure_definition],
     [$.binary_expression, $.unary_expression],
+    [$.binary_expression, $.unary_expression, $.pointer_type],
+    [$.using_statement, $._expression],
+    // Type-construction rules now reference _expression, creating ambiguity with postfix ops
+    [$.array_type, $.array_literal],
+    [$.procedure_type, $.array_literal],
+    [$.polymorphic_type, $.array_literal],
+    [$.pointer_type, $.array_literal],
+    [$.pointer_type, $.struct_literal],
+    [$.array_type, $.struct_literal],
+    [$.procedure_type, $.struct_literal],
+    [$.polymorphic_type, $.struct_literal],
+    [$.type_variant, $.array_literal],
+    [$.type_variant, $.struct_literal],
     [$.align_directive, $.array_literal],
     [$.note],
     [$._declaration_name, $.named_return_target],
@@ -183,13 +199,13 @@ export default grammar({
         // name :: value (also handles name : : value with space)
         seq(choice('::', seq(':', ':')), field('value', $._declaration_value)),
         // name : type = value
-        seq(':', field('type', $._type), '=', field('value', $._expression_or_list)),
+        seq(':', field('type', $._expression), '=', field('value', $._expression_or_list)),
         // name : type : value
-        seq(':', field('type', $._type), ':', field('value', $._declaration_value)),
+        seq(':', field('type', $._expression), ':', field('value', $._declaration_value)),
         // name : type = --- (uninitialized)
-        seq(':', field('type', $._type), '=', '---'),
+        seq(':', field('type', $._expression), '=', '---'),
         // name : type (default init) — optionally with #elsewhere/#foreign library
-        seq(':', field('type', $._type), optional(
+        seq(':', field('type', $._expression), optional(
           field('foreign', choice(
             prec(1, seq(alias($._foreign_keyword, '#foreign'), field('library', choice($.identifier, $.scoped_identifier)))),
             alias($._foreign_keyword, '#foreign'),
@@ -274,7 +290,7 @@ export default grammar({
         optional('$'),
         field('name', $.identifier),
         ':',
-        field('type', $._type),
+        field('type', $._expression),
         optional(seq('=', field('default', $._expression))),
       ),
       // Inferred-type default: param := value
@@ -340,7 +356,7 @@ export default grammar({
       choice(
         seq(
           ':',
-          field('type', $._type),
+          field('type', $._expression),
           optional(choice(
             seq('=', field('default', $._expression)),
             seq('=', '---'),
@@ -360,7 +376,7 @@ export default grammar({
 
     enum_definition: $ => seq(
       choice('enum', 'enum_flags'),
-      optional(field('backing_type', $._type)),
+      optional(field('backing_type', $._expression)),
       optional(repeat($.enum_modifier)),
       field('body', $.enum_body),
     ),
@@ -401,7 +417,7 @@ export default grammar({
       optional(seq(
         field('tag_name', $.identifier),
         ':',
-        field('tag_type', $._type),
+        field('tag_type', $._expression),
       )),
       field('body', $.struct_body),
     ),
@@ -447,7 +463,7 @@ export default grammar({
         field('name', choice($.identifier, $.discard)),
         ':',
         optional('..'),
-        field('type', $._type),
+        field('type', $._expression),
         optional(seq('=', field('default', $._expression))),
       ),
       // Inferred-type default: name := value (or $name := value)
@@ -486,7 +502,7 @@ export default grammar({
       prec(1, seq(
         field('name', $.identifier),
         ':',
-        field('type', $._type),
+        field('type', $._expression),
         optional(seq('=', field('default', $._expression))),
       )),
       // Named return with := shorthand
@@ -497,7 +513,7 @@ export default grammar({
       )),
       // Unnamed return: type [#must]
       prec.right(seq(
-        $._type,
+        $._expression,
         optional('#must'),
       )),
     ),
@@ -797,6 +813,7 @@ export default grammar({
       $.array_type,
       $.polymorphic_type,
       $.procedure_definition,
+      $.enum_definition,
       $.backtick_identifier,
     ),
 
@@ -857,7 +874,7 @@ export default grammar({
       'cast',
       optional(seq(',', choice('no_check', 'trunc', 'force', 'no_check,trunc'))),
       '(',
-      field('type', $._type),
+      field('type', $._expression),
       choice(
         seq(')', field('value', $._expression)),
         seq(',', field('value', $._expression), ')'),
@@ -992,37 +1009,22 @@ export default grammar({
     )),
 
     // =========================================================================
-    // Types (used in type annotation positions)
+    // Type-construction rules (also valid as expressions)
     // =========================================================================
 
-    _type: $ => choice(
-      $.identifier,
-      $.scoped_identifier,
-      $.pointer_type,
-      $.array_type,
-      $.procedure_type,
-      $.polymorphic_type,
-      $.parameterized_type,
-      $.type_variant,
-      $.parenthesized_type,
-      $.intrinsic_call,
-      $.run_expression,
-      $.compile_time_constant,
-      $.enum_definition,
-    ),
-
-    pointer_type: $ => prec(PREC.UNARY, seq(
+    // Same precedence as unary * to create GLR ambiguity for braceless bodies
+    pointer_type: $ => prec.right(PREC.MULTIPLICATIVE, seq(
       '*',
-      field('type', $._type),
+      field('type', $._expression),
     )),
 
     array_type: $ => choice(
       // Fixed array: [N] Type
-      seq('[', field('size', $._expression), ']', field('element', $._type)),
+      seq('[', field('size', $._expression), ']', field('element', $._expression)),
       // Dynamic array: [..] Type
-      seq('[', '..', ']', field('element', $._type)),
+      seq('[', '..', ']', field('element', $._expression)),
       // Slice / array view: [] Type
-      seq('[', ']', field('element', $._type)),
+      seq('[', ']', field('element', $._expression)),
     ),
 
     procedure_type: $ => choice(
@@ -1030,9 +1032,9 @@ export default grammar({
       seq(
         '#type',
         '(',
-        commaSep(choice($.parameter, $._type)),
+        commaSep(choice($.parameter, $._expression)),
         ')',
-        optional(seq('->', $._type)),
+        optional(seq('->', $._expression)),
         repeat($.procedure_modifier),
       ),
       // Bare procedure type (-> optional; disambiguated by GLR)
@@ -1042,9 +1044,9 @@ export default grammar({
       // parenthesized_expression(call_expression). Go grammar uses same pattern.
       prec.dynamic(-1, seq(
         '(',
-        commaSep(choice($.parameter, $._type)),
+        commaSep(choice($.parameter, $._expression)),
         ')',
-        optional(seq('->', $._type)),
+        optional(seq('->', $._expression)),
         repeat($.procedure_modifier),
       )),
     ),
@@ -1053,8 +1055,8 @@ export default grammar({
       '$',
       field('name', $.identifier),
       optional(seq('/', field('constraint', choice(
-        seq('interface', $._type),
-        $._type,
+        seq('interface', $._expression),
+        $._expression,
       )))),
     ),
 
@@ -1062,21 +1064,11 @@ export default grammar({
       '#type',
       ',',
       field('variant', choice('distinct', 'isa')),
-      field('type', $._type),
+      field('type', $._expression),
     ),
 
-    parameterized_type: $ => prec(PREC.CALL, seq(
-      field('name', choice($.identifier, $.scoped_identifier)),
-      '(',
-      commaSep(choice(
-        $.named_argument,
-        $.polymorphic_type,
-        $._expression,
-      )),
-      ')',
-    )),
-
-    parenthesized_type: $ => seq('(', $._type, ')'),
+    // parameterized_type: DELETED — merged into call_expression (Collapse Step 1)
+    // parenthesized_type: DELETED — use parenthesized_expression (Collapse Step 1)
 
     // =========================================================================
     // Directives & Built-in Expressions
@@ -1170,7 +1162,7 @@ export default grammar({
         $.insert_params,
       )),
       choice(
-        seq('->', field('return_type', $._type), field('body', $.block)),
+        seq('->', field('return_type', $._expression), field('body', $.block)),
         $.procedure_definition,
       ),
     )),
@@ -1241,7 +1233,7 @@ export default grammar({
         seq(
           field('name', $.identifier),
           ':',
-          field('type', $._type),
+          field('type', $._expression),
           optional(seq('=', field('default', $._expression))),
         ),
         // name := default
@@ -1271,7 +1263,7 @@ export default grammar({
       optional('using'),
       field('name', $.identifier),
       choice(
-        seq(':', field('type', $._type), optional(seq('=', field('default', $._expression)))),
+        seq(':', field('type', $._expression), optional(seq('=', field('default', $._expression)))),
         seq(':=', field('default', $._expression)),
         seq('::', field('value', $._expression)),
       ),

@@ -755,7 +755,7 @@ fn :: () -> void #foreign;
     (procedure_definition
       (parameter_list)
       (return_type
-        (identifier)))))
+        (void_literal)))))
 
 ================================================================================
 File directive

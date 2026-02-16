@@ -564,7 +564,7 @@ c_malloc :: (size: u64) -> *void #foreign crt "malloc";
           (identifier)))
       (return_type
         (pointer_type
-          (identifier)))
+          (void_literal)))
       (identifier)
       (string_literal (string_content)))))
 

@@ -54,10 +54,6 @@
   "$" @operator
   name: (identifier) @type)
 
-; Parameterized types
-(parameterized_type
-  name: (identifier) @type)
-
 ; Enum backing type
 (enum_definition
   backing_type: (identifier) @type)

@@ -170,10 +170,11 @@ t: Table(string, int);
 (source_file
   (declaration
     (identifier)
-    (parameterized_type
+    (call_expression
       (identifier)
-      (identifier)
-      (identifier))))
+      (argument_list
+        (identifier)
+        (identifier)))))
 
 ================================================================================
 Parenthesized type
@@ -186,7 +187,7 @@ x: (*int);
 (source_file
   (declaration
     (identifier)
-    (parenthesized_type
+    (parenthesized_expression
       (pointer_type
         (identifier)))))
 
