@@ -31,75 +31,47 @@ tree-sitter-jai is a [tree-sitter](https://tree-sitter.github.io) grammar for th
     - Full access to `~/jai/jai/` during: Jai language research, testing against sample files
     - **Limited** access during grammar development: examine specific failing lines only, no discovery browsing
 
-## Strategy: The Collapse
+## Strategy: Ground-Up Rebuild
 
-The grammar is being restructured from "precision parsing" to "highlight-driven design." The full design spec is in [highlight-targets.md](./highlight-targets.md).
+The grammar is being rebuilt from scratch using a bottom-up approach. Rather than trying to collapse a 39K-state grammar down to 15K, we start from a ~220-state skeleton and build up to the target deliberately, measuring the cost of every addition.
+
+The design spec in [highlight-targets.md](./highlight-targets.md) defines what the final grammar should look like (target highlight groups, collapse map). The `reference/` directory contains the original grammar for cribbing specific patterns.
 
 ### Success Criteria
 
-1. **≥95% file coverage** across how_to/, modules/, and examples/ (currently 80.1%)
-2. **≤15,000 parser states** (currently 39,362 — target is C++ ballpark of 11,551)
-3. **All corpus tests pass** (updated for new node names)
-4. **Highlight quality parity** — visual output within 90-95% of current grammar when compared side-by-side in an editor
+1. **≥95% file coverage** across how_to/, modules/, and examples/
+2. **≤15,000 parser states** (C++ is 11,551, Swift is 9,028)
+3. **All corpus tests pass** (new tests written for rebuilt grammar)
+4. **Highlight quality parity** — visual output within 90-95% of pre-rebuild grammar
 
-### The Work: Three Phases
+### Why Ground-Up Instead of Top-Down
 
-#### Phase 1: The Collapse (Structural Rewrite)
+The previous grammar took ~5 minutes per generation cycle. Every conflict fix, every experiment, every test required a 5-minute wait. The ground-up approach starts at 0.15 seconds and stays fast for most of the build, enabling 10-100x faster iteration.
 
-**Goal:** Dramatically reduce `_expression` alternatives and eliminate the `_type` vs `_expression` split. Follow the priority order in [highlight-targets.md § Collapse Priority Order](./highlight-targets.md#collapse-priority-order).
+The `reference/` directory preserves the original grammar (`grammar-original.js`, `highlights-original.scm`) and the partially-collapsed version (`grammar-collapse.js`) for cribbing patterns.
 
-**Method:** Work through the collapse map one step at a time. After each step: regenerate, measure (states, actions, generation time), run tests. Tests WILL break — update expected parse trees to match new node names. Measure continuously.
+### Build-Up Order
 
-The nine collapse steps, in order:
-1. **Eliminate `_type` as separate rule** — fold all type alternatives into `_expression`. Remove `[$._expression, $._type]` conflict. Use `field('type', ...)` positions in declarations/parameters for highlight queries.
-2. **Merge boolean/null/void into anonymous tokens** — remove `boolean_literal`, `null_literal`, `void_literal` from `_expression`. Use query `#any-of?` predicates.
-3. **Merge directive expressions into `compiler_directive`** — replace `intrinsic_call`, `directive_call`, `compile_time_constant`, `run_expression`, `import_expression`, `insert_expression` with a single `compiler_directive` catch-all.
-4. **Merge `struct_literal` + `array_literal` → `compound_literal`** — syntactically identical (`Type.{...}` / `Type.[...]`); distinguish by query if needed.
-5. **Merge `dereference_expression` into `field_expression`** — `.*` is just a special field access.
-6. **Merge `parameterized_type` into `call_expression`** — syntactically identical to function calls; distinguish by declaration context in queries.
-7. **Add `compiler_directive` catch-all for struct members** — `#word` + loose args handles `#overlay`, `#align`, `#elsewhere` in struct bodies.
-8. **Add anonymous struct/union as `_struct_member`** — unlocks ~65 currently-failing module files.
-9. **Simplify procedure/parameter internals** — reduce sub-rule count within `procedure_definition` and `parameter_list`.
+Each step: add rules, regenerate, measure (states, gen time, parser.c size), test. Track cumulative cost.
 
-**Measurement targets per step:** Record states, actions, generation time, parser.c size, test pass/fail count. If a step increases states, investigate why before proceeding.
+1. **Skeleton** (DONE) — literals, identifiers, basic expressions (binary, unary, call, field, index, parenthesized), declarations (all 3 forms), basic statements (if, for, while, return, assignment, break/continue/remove), block. **220 states, 0.15s gen.**
+2. **Procedures** — procedure_definition, parameter_list, parameter, return_type. Enables function declaration highlighting.
+3. **Struct/enum/union** — struct_definition, enum_definition, union_definition, struct_field, enum_value. In `_declaration_value` only.
+4. **Type-construction rules** — pointer_type, array_type, polymorphic_type in `_expression` (no separate `_type` rule). procedure_type.
+5. **Directives** — import_directive, compiler_directive catch-all, #run, static_if, #code, #insert, scope directives. Use `token(choice())` for consolidation. Notes (@attr).
+6. **Remaining expressions** — cast/autocast, struct_literal, array_literal, dereference, range, ifx, lambda, spread, here_string, assignment_expression.
+7. **Braceless bodies** — Add `prec.dynamic` and GLR conflicts for if/for/while braceless body support.
+8. **Coverage push** — Run against distribution, fix failures in priority order.
+9. **Highlight polish** — Rewrite highlights.scm, add highlight tests, compare against references.
 
-**Exit criteria:** All nine steps completed (or documented as blocked), all tests pass with updated expectations, state count and action budget measured.
+### Proven Dead Ends (do NOT re-attempt)
 
-#### Phase 2: Coverage Push
-
-**Goal:** Maximize file parse success rate against the Jai distribution.
-
-**Access:** Full access to `~/jai/jai/`.
-
-1. Run ALL distribution source through the parser (how_to/, modules/, examples/, compendium files).
-2. Categorize remaining failures by root cause.
-3. Fix failures in descending order of file count — the collapse should have created enough action headroom for features that were previously blocked.
-4. For each fix: add a test case, implement, regenerate, verify no regressions.
-5. Record pass/fail matrix in [session-log.md](./session-log.md).
-
-**Exit criteria:** ≥95% file coverage, or all remaining failures documented as genuine unsupported constructs.
-
-#### Phase 3: Highlight Polish
-
-**Goal:** Ensure the collapsed grammar produces good highlights in practice.
-
-1. Rewrite `queries/highlights.scm` for new node names and collapsed structure.
-2. Compare highlight output against reference implementations (JaiTools/Sublime, zed-jai, jai-mode) on representative files.
-3. Add/update highlight test assertions.
-4. Fine-tune query patterns — use `#any-of?`, `#match?`, field-based queries to recover any highlighting quality lost in the collapse.
-
-**Exit criteria:** Highlight tests pass, visual comparison shows parity with pre-collapse grammar on representative files.
-
-### Research (As Needed)
-
-Deep Learning tracks from previous cycles remain available but are no longer a mandatory phase gate. Consult skill documents (Jai cheatsheet, tree-sitter grammar skill) as needed during collapse work. Update them if novel constructs or techniques are discovered.
-
-**Proven dead ends** (do NOT re-attempt):
 - Expression hierarchy (2-level or 3-level) — incompatible with braceless body GLR
 - `token(choice(...))` on `repeat()`ed rules — counterproductive
 - Private sub-rules for grouping — zero impact
 - Consolidation without `token()` — counterproductive
 - D-style restricted postfix — breaks `identifier = expr` conflict resolution
+- Top-down collapse of the full grammar — 5-minute generation cycles make iteration impractical
 
 See [session-log.md](./session-log.md) for full experiment history.
 
@@ -107,7 +79,7 @@ See [session-log.md](./session-log.md) for full experiment history.
 
 ```bash
 # Generate parser from grammar.js (produces src/parser.c)
-# WARNING: Takes ~6 minutes, uses 2-9GB RAM, produces ~108MB parser.c (3M lines)
+# Skeleton: ~0.2s. Full grammar may take minutes — monitor as build progresses.
 ~/.cargo/bin/tree-sitter generate
 
 # Run all corpus tests + highlight tests
@@ -150,11 +122,9 @@ All generated files (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) 
 ### Parser Generation Notes
 
 - **ABI 15** (default with `tree-sitter.json` present) generates `src/parser.c`
-- **ABI 14** (no `tree-sitter.json`) only generates `src/grammar.json` — fast but useless for testing
-- **Parse table limit**: Max 65,535 action entries (uint16_t index, HARD ABI constraint). Pre-collapse grammar at 65,133/65,535 (99.4% full). The collapse should create substantial headroom.
-- **Key optimization fact**: `_expression` alternative count is the primary state driver. 49 alts → 36K states. 27 alts → 14K states. The collapse targets ~20-25 alts → estimated 15-20K states.
+- **Parse table limit**: Max 65,535 action entries (uint16_t index, HARD ABI constraint)
+- **Key driver**: `_expression` alternative count is the primary state driver. 49 alts → 36K states. 27 alts → 14K states.
 - **`token(choice(...))` is essential**: Wrapping keyword alternatives in `token()` reduces parser-level token count. Without `token()`, consolidation is counterproductive.
-- See [session-log.md](./session-log.md) for detailed experiment results from passes 2-9.
 
 ## Architecture
 
