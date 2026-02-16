@@ -55,7 +55,15 @@
       "Edit",
       "Read",
       "Search",
-      "Update"
+      "Update",
+      "WebFetch(domain:neovim.io)",
+      "WebFetch(domain:zed.dev)",
+      "WebFetch(domain:www.gnu.org)",
+      "WebFetch(domain:emacsdocs.org)",
+      "WebFetch(domain:www.masteringemacs.org)",
+      "WebFetch(domain:archive.casouri.cc)",
+      "WebFetch(domain:raw.githubusercontent.com)",
+      "WebFetch(domain:docs.helix-editor.com)"
     ]
   }
 }

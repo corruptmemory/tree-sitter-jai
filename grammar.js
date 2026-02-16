@@ -83,6 +83,7 @@ export default grammar({
     [$.declaration],
     [$.declaration, $._expression],
     [$._struct_member, $.declaration, $.struct_field],
+    [$.struct_field_override, $.assignment_statement],
     [$._declaration_name, $.struct_field],
     [$._enum_member, $.enum_value],
     [$._declaration_name, $.enum_value],
@@ -161,6 +162,7 @@ export default grammar({
     [$._expression, $.add_context_directive],
     // bake_expression: call_expression as argument vs continuing expression
     [$._expression, $.bake_expression],
+    [$._expression, $.procedure_of_call],
     // inline_expression ending expression vs literal continuation
     [$.inline_expression, $.array_literal],
     [$.inline_expression, $.struct_literal],
@@ -222,7 +224,11 @@ export default grammar({
       $.add_context_directive,
       $.module_parameters_directive,
       $.program_export_directive,
+      $.case_statement,
+      $.through_directive,
     ),
+
+    through_directive: _ => prec.right(seq('#through', optional(';'))),
 
     expression_statement: $ => seq($._expression, ';'),
 
@@ -230,8 +236,11 @@ export default grammar({
 
     if_statement: $ => prec.right(prec.dynamic(1, seq(
       'if',
+      optional('#complete'),
       field('condition', $._expression),
       field('consequence', choice(
+        // Case form: if value == { case .X; ...; case .Y; ...; }
+        prec(1, seq('==', $.block)),
         $.block,
         seq('then', $._statement),
         prec.dynamic(-1, $._statement),
@@ -239,9 +248,16 @@ export default grammar({
       optional(seq('else', field('alternative', choice(
         $.block,
         $.if_statement,
+        $.static_if,
         $._statement,
       )))),
     ))),
+
+    case_statement: $ => seq(
+      'case',
+      optional($._expression),
+      ';',
+    ),
 
     for_statement: $ => prec.dynamic(1, seq(
       'for',
@@ -261,6 +277,7 @@ export default grammar({
 
     while_statement: $ => prec.dynamic(1, seq(
       'while',
+      optional(seq(field('name', $.identifier), ':=')),
       field('condition', $._expression),
       field('body', choice(
         $.block,
@@ -312,6 +329,9 @@ export default grammar({
         '==', '!=', '<', '<=', '>', '>=',
         '[]', '[]=',
         '<<', '>>',
+        '+=', '-=', '*=', '/=', '%=',
+        '&=', '|=', '^=', '<<=', '>>=',
+        token('*[]'),
       )),
     ),
 
@@ -401,7 +421,11 @@ export default grammar({
       $.library_expression,
       $.bake_expression,
       $.inline_expression,
+      $.backtick_identifier,
+      $.procedure_of_call,
     ),
+
+    backtick_identifier: $ => seq('`', $.identifier),
 
     binary_expression: $ => {
       const table = [
@@ -462,7 +486,7 @@ export default grammar({
     named_argument: $ => seq(
       field('name', $.identifier),
       '=',
-      field('value', $._expression),
+      field('value', choice($.spread_expression, $._expression)),
     ),
 
     field_expression: $ => prec(PREC.FIELD, seq(
@@ -580,7 +604,7 @@ export default grammar({
     import_directive: $ => seq(
       '#import',
       optional(seq(',', choice('file', 'dir', 'string'))),
-      field('path', $.string_literal),
+      field('path', choice($.string_literal, $.here_string)),
       optional(field('params', $.directive_params)),
       ';',
     ),
@@ -588,7 +612,7 @@ export default grammar({
     import_expression: $ => prec.right(seq(
       '#import',
       optional(seq(',', choice('file', 'dir', 'string'))),
-      field('path', $.string_literal),
+      field('path', choice($.string_literal, $.here_string)),
       optional(field('params', $.directive_params)),
     )),
 
@@ -600,25 +624,33 @@ export default grammar({
 
     load_directive: $ => seq('#load', field('path', $.string_literal), ';'),
 
-    scope_directive: _ => choice('#scope_file', '#scope_module', '#scope_export'),
+    scope_directive: _ => prec.right(seq(choice('#scope_file', '#scope_module', '#scope_export'), optional(';'))),
 
     run_directive: $ => seq(
       '#run',
+      optional(seq(',', choice('stallable'))),
       choice(
         field('body', $.block),
         seq(field('value', $._expression), ';'),
       ),
     ),
 
-    run_expression: $ => prec.right(choice(
-      seq('#run', field('body', $.block)),
-      seq('#run', field('value', $._expression)),
+    run_expression: $ => prec.right(seq(
+      '#run',
+      optional(seq(',', choice('stallable'))),
+      choice(
+        field('body', $.block),
+        field('value', $._expression),
+      ),
     )),
 
     static_if: $ => prec.right(seq(
       '#if',
+      optional('#complete'),
       field('condition', $._expression),
       field('consequence', choice(
+        // Case form: #if value == { case .X; ...; }
+        prec(1, seq('==', $.block)),
         $.block,
         seq('then', $._statement),
       )),
@@ -661,13 +693,11 @@ export default grammar({
 
     asm_block: $ => seq(
       '#asm',
-      repeat($.identifier),
-      '{',
-      optional($._asm_body),
-      '}',
+      commaSep($.identifier),
+      $._asm_body,
     ),
 
-    placeholder_directive: $ => seq('#placeholder', $.identifier),
+    placeholder_directive: $ => prec.right(seq('#placeholder', $.identifier, optional(';'))),
 
     add_context_directive: $ => seq(
       '#add_context',
@@ -729,10 +759,16 @@ export default grammar({
     )),
 
     directive_call: $ => seq(
-      choice('#exists', '#location', '#procedure_of_call'),
+      choice('#exists', '#location'),
       '(',
       commaSep($._expression),
       ')',
+    ),
+
+    // #procedure_of_call takes a call expression (not general expr list)
+    procedure_of_call: $ => seq(
+      '#procedure_of_call',
+      field('target', $.call_expression),
     ),
 
     intrinsic_call: $ => seq(
@@ -831,7 +867,7 @@ export default grammar({
       // name: type [= default]
       seq(
         optional('using'),
-        optional('$'),
+        optional(choice('$', '$$')),
         field('name', choice($.identifier, $.discard)),
         ':',
         optional('..'),
@@ -841,7 +877,7 @@ export default grammar({
       // name := default (inferred type)
       seq(
         optional('using'),
-        optional('$'),
+        optional(choice('$', '$$')),
         field('name', choice($.identifier, $.discard)),
         choice(':=', seq(':', '=')),
         field('default', $._expression),
@@ -881,6 +917,7 @@ export default grammar({
       '#compile_time',
       '#cpp_method',
       '#cpp_return_type_is_non_pod',
+      '#dump',
       seq('#deprecated', optional($.string_literal)),
       seq('#intrinsic', optional($.string_literal)),
     ),
@@ -893,6 +930,7 @@ export default grammar({
       'struct',
       optional(field('parameters', seq('(', commaSep($.parameter), ')'))),
       repeat($.struct_modifier),
+      optional(field('modify', seq('#modify', $.block))),
       field('body', $.struct_body),
       repeat($.struct_modifier),
     ),
@@ -907,11 +945,12 @@ export default grammar({
 
     _struct_member: $ => choice(
       $.struct_field,
+      $.struct_field_override,
       $.declaration,
     ),
 
     struct_field: $ => seq(
-      optional(choice('using', seq('#as', 'using'))),
+      optional(choice('using', seq('using', '#as'), seq('#as', 'using'))),
       field('names', commaSep1($.identifier)),
       ':',
       field('type', $._expression),
@@ -919,6 +958,13 @@ export default grammar({
         seq('=', field('default', $._expression)),
         seq('=', '---'),
       )),
+      ';',
+    ),
+
+    struct_field_override: $ => seq(
+      field('field', $._expression),
+      '=',
+      field('value', $._expression),
       ';',
     ),
 
