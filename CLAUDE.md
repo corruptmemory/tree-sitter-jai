@@ -9,60 +9,18 @@ tree-sitter-jai is a [tree-sitter](https://tree-sitter.github.io) grammar for th
 ### Related Documents
 
 - [CLAUDE-OLD.md](./CLAUDE-OLD.md) — Prior version of this file (historical)
-- [highlight-targets.md](./highlight-targets.md) — Design spec for The Collapse: target highlight groups, collapse map, and estimated impact
+- [highlight-targets.md](./highlight-targets.md) — Editor highlight group research (Emacs, Neovim, Zed, Helix catalogs)
 - [parser-status-report.md](./parser-status-report.md) — Snapshot of parser metrics and cross-grammar comparison
 - [session-log.md](./session-log.md) — Historical record of grammar development passes 2-9
 
 ## Key Principles
 
-1. **Coverage over precision** — The primary metric is file parse success rate, not AST accuracy. Target: 95%+ of all Jai distribution files parse without ERROR. The current grammar (39,362 states, 111 MB) achieves only 80%.
-2. **Highlight-driven design** — Every named grammar node must justify its existence by enabling a *visually distinct* highlight group that couldn't be achieved with a simpler rule. If two nodes highlight identically, they should be one node.
-3. **Conceptual collapse** — Merge grammar nodes that serve the same highlighting purpose. `intrinsic_call`, `directive_call`, and `compile_time_constant` all highlight as `@keyword.directive` → collapse into one rule. See [highlight-targets.md](./highlight-targets.md) for the full collapse map.
-4. **State budget** — Target ≤15,000 states (comparable to C++ at 11,551, Swift at 9,028). The current 39,362 states is 3.4x larger than C++ for a language that is NOT 3.4x more complex. Expression alternative count is the primary driver: 27 alternatives → 13,827 states (experiment #3).
-5. **The accepting grammar** — When in doubt, parse it loosely rather than reject it precisely. An "accepting" grammar that assigns approximate highlights to unusual constructs is better than a "precise" grammar that produces ERROR nodes (losing ALL highlighting in that region).
-6. **Measure by editor value** — Compare against reference implementations (jai-mode, JaiTools/Sublime, zed-jai) to calibrate what highlighting quality actually matters. Most of what editors display comes from ~15 rules; the other ~100 rules in our grammar add marginal visual value at enormous state cost.
-7. **Test your assumptions** — Prior experiments proved many intuitions wrong. Build minimal reproduction grammars before committing to structural changes. See [session-log.md](./session-log.md) "Proven Dead Ends" section.
-8. **Checkpoint discipline** — Commit but don't push. Wait for further instruction at the end of a cycle.
-9. **Time tracking** — Record wall clock time at cycle start (`date +%s > /tmp/ts-jai-cycle-start`). Check at phase transitions. Hard stop at 2h30m — remaining 30m is buffer for checkpoint.
-10. **Time allocation caps** — No single experiment should consume more than 40% of cycle time (~72 min). If not converging, document and move on.
-11. **Cycle retrospective** — At each checkpoint, write a brief retrospective to [session-log.md](./session-log.md): what worked, what was inefficient, suggestions for process improvement.
-12. **Skill documents are ground truth** — Jai skill (cheatsheet + compendium) and tree-sitter skill must be comprehensive enough for a fresh context window to reconstruct understanding.
-13. **Access rules**:
-    - Full access to `~/jai/jai/` during: Jai language research, testing against sample files
-    - **Limited** access during grammar development: examine specific failing lines only, no discovery browsing
-
-## Strategy: Ground-Up Rebuild
-
-The grammar is being rebuilt from scratch using a bottom-up approach. Rather than trying to collapse a 39K-state grammar down to 15K, we start from a ~220-state skeleton and build up to the target deliberately, measuring the cost of every addition.
-
-The design spec in [highlight-targets.md](./highlight-targets.md) defines what the final grammar should look like (target highlight groups, collapse map). The `reference/` directory contains the original grammar for cribbing specific patterns.
-
-### Success Criteria
-
-1. **≥95% file coverage** across how_to/, modules/, and examples/
-2. **≤15,000 parser states** (C++ is 11,551, Swift is 9,028)
-3. **All corpus tests pass** (new tests written for rebuilt grammar)
-4. **Highlight quality parity** — visual output within 90-95% of pre-rebuild grammar
-
-### Why Ground-Up Instead of Top-Down
-
-The previous grammar took ~5 minutes per generation cycle. Every conflict fix, every experiment, every test required a 5-minute wait. The ground-up approach starts at 0.15 seconds and stays fast for most of the build, enabling 10-100x faster iteration.
-
-The `reference/` directory preserves the original grammar (`grammar-original.js`, `highlights-original.scm`) and the partially-collapsed version (`grammar-collapse.js`) for cribbing patterns.
-
-### Build-Up Order
-
-Each step: add rules, regenerate, measure (states, gen time, parser.c size), test. Track cumulative cost.
-
-1. **Skeleton** (DONE) — literals, identifiers, basic expressions (binary, unary, call, field, index, parenthesized), declarations (all 3 forms), basic statements (if, for, while, return, assignment, break/continue/remove), block. **220 states, 0.15s gen.**
-2. **Procedures** — procedure_definition, parameter_list, parameter, return_type. Enables function declaration highlighting.
-3. **Struct/enum/union** — struct_definition, enum_definition, union_definition, struct_field, enum_value. In `_declaration_value` only.
-4. **Type-construction rules** — pointer_type, array_type, polymorphic_type in `_expression` (no separate `_type` rule). procedure_type.
-5. **Directives** — import_directive, compiler_directive catch-all, #run, static_if, #code, #insert, scope directives. Use `token(choice())` for consolidation. Notes (@attr).
-6. **Remaining expressions** — cast/autocast, struct_literal, array_literal, dereference, range, ifx, lambda, spread, here_string, assignment_expression.
-7. **Braceless bodies** — Add `prec.dynamic` and GLR conflicts for if/for/while braceless body support.
-8. **Coverage push** — Run against distribution, fix failures in priority order.
-9. **Highlight polish** — Rewrite highlights.scm, add highlight tests, compare against references.
+1. **Editor-first design** — The highlights.scm is the spec; the grammar is its implementation. Every named grammar node must justify its existence by enabling a *visually distinct* highlight that couldn't be achieved with a simpler rule.
+2. **Tests before grammar** — Highlight tests are written first based on the target highlights.scm. They encode "what the user sees in their editor." As grammar rules are added, assertions light up progressively. Corpus tests (S-expression) follow the grammar since they depend on tree shape.
+3. **Cheapest grammar that serves highlighting** — If two constructs highlight identically, they should be one grammar rule. Sublime highlights ALL directives with `#\w*` → one color. We don't need 24 separate directive rules.
+4. **~25 named nodes drive all visual distinction** — Comments, strings, literals, declaration (with fields), call_expression, field_expression, struct_field, parameter, note, scoped_identifier, and a handful more. Everything else is matched by literal token strings in highlights.scm.
+5. **Accepting over precise** — When in doubt, parse it loosely. An "accepting" grammar that assigns approximate highlights is better than a "precise" grammar that produces ERROR nodes (losing ALL highlighting in that region).
+6. **State budget is real** — Target ≤15,000 states. `_expression` alternative count is the primary driver (49 alts → 36K states, 27 alts → 14K). Every alternative must earn its place.
 
 ### Proven Dead Ends (do NOT re-attempt)
 
@@ -71,9 +29,99 @@ Each step: add rules, regenerate, measure (states, gen time, parser.c size), tes
 - Private sub-rules for grouping — zero impact
 - Consolidation without `token()` — counterproductive
 - D-style restricted postfix — breaks `identifier = expr` conflict resolution
-- Top-down collapse of the full grammar — 5-minute generation cycles make iteration impractical
+- Parse table limit: max 65,535 action entries (uint16_t, HARD ABI constraint)
 
-See [session-log.md](./session-log.md) for full experiment history.
+### Standing Rules
+
+- **Checkpoint discipline** — Commit but don't push. Wait for further instruction at the end of a cycle.
+- **Access rules**: Full access to `~/jai/jai/` during research and testing. Limited during grammar development.
+- **Skill documents are ground truth** — Jai skill and tree-sitter skill must be comprehensive enough for a fresh context window.
+
+## Strategy: Editor-Targeted Rebuild
+
+Work backwards from what editors display. The target highlights.scm (`reference/target-highlights.scm`) defines what capture groups the grammar must produce. The grammar is the minimum structure needed to deliver those captures.
+
+### Phase 1: Write Highlight Tests (tests-first)
+
+Write highlight test files (`test/highlight/*.jai`) based on `reference/target-highlights.scm`. Each file covers a category of highlighting:
+
+| Test File | Captures Tested | Grammar Rules Implied |
+|---|---|---|
+| `literals.jai` | @number, @string, @string.escape, @constant.builtin | integer/float/string/bool/null/void literals |
+| `declarations.jai` | @function, @constant, @type.definition, @variable | declaration + procedure/struct/enum/union values |
+| `types.jai` | @type, @variable.parameter | field('type', ...) in decl/param/cast/array/return |
+| `calls_and_fields.jai` | @function.call, @property, @module | call_expression, field_expression, scoped_identifier |
+| `control_flow.jai` | @keyword | if/for/while/return/break/continue/case/etc. |
+| `directives.jai` | @keyword.directive, @keyword.import | #word tokens as anonymous strings |
+| `operators.jai` | @operator, @punctuation.bracket, @punctuation.delimiter | binary/unary expressions, literal tokens |
+| `attributes.jai` | @attribute | note rule (@name, @"string") |
+| `structs_enums.jai` | @property, @constant (enum values) | struct_field, enum_value, field_initializer |
+
+These tests will initially fail (no grammar to parse them). As grammar rules are added in Phase 2, assertions progressively pass. Some assertions may need tweaking when the actual parse tree differs from expectations.
+
+### Phase 2: Bottom-Up Grammar Rebuild
+
+Back up the current grammar (`reference/grammar-target-editors.js`). Start from a minimal skeleton and build up, measuring states at each step. The existing `src/scanner.c` is preserved unchanged.
+
+Build order — each step adds grammar rules that light up a set of highlight tests:
+
+| Step | Rules Added | Highlight Tests Activated | Expected States |
+|---|---|---|---|
+| 1. Skeleton | literals, identifier, binary/unary expr, block, expression_statement | `literals.jai`, `operators.jai` (partial) | ~200 |
+| 2. Declarations | declaration (all 3 forms), _declaration_value | `declarations.jai` (partial — no proc/struct yet) | ~500 |
+| 3. Control flow | if, for, while, return, break/continue/remove, case, assignment | `control_flow.jai` | ~1,500 |
+| 4. Procedures | procedure_definition, parameter_list, return_type | `declarations.jai` (full), `types.jai` (partial) | ~2,500 |
+| 5. Struct/enum/union | struct_field, enum_value, struct/enum/union_definition | `structs_enums.jai` | ~3,500 |
+| 6. Calls & fields | call_expression, field_expression, index_expression, scoped_identifier | `calls_and_fields.jai` | ~4,500 |
+| 7. Directives | Generic directive consumption (anonymous #word tokens), import, static_if, asm_block | `directives.jai` | ~5,500 |
+| 8. Advanced exprs | cast, autocast, deref, range, struct/array_literal, polymorphic, lambda, ifx | `types.jai` (full) | ~7,000 |
+| 9. Attributes | note rule | `attributes.jai` | ~7,200 |
+| 10. Braceless bodies | prec.dynamic + GLR conflicts for if/for/while | — | ~8,000 |
+| 11. Coverage push | Fix failures against distribution files | — | ~9,000 |
+
+State estimates are rough — actual numbers depend on conflict interactions. The key constraint: stay under 15,000 states and 65,535 actions.
+
+At each step:
+1. Add grammar rules
+2. Regenerate (`tree-sitter generate`) — check states and gen time
+3. Run highlight tests (`tree-sitter test`) — check which assertions now pass
+4. Parse how_to files — check coverage improvement
+5. Commit if states are acceptable. Revert and reconsider if budget is blown.
+
+### Phase 3: Coverage Push & Polish
+
+Once highlight tests pass and the grammar is structurally complete:
+1. Run against `~/jai/jai/how_to/`, `modules/`, `examples/` — measure pass rates
+2. Categorize failures. Fix in priority order (most files affected first).
+3. For constructs that blow the action budget: use the "accepting grammar" principle — parse loosely rather than reject.
+4. Write corpus tests (S-expression) for the final grammar shape.
+5. Finalize highlights.scm (copy from `reference/target-highlights.scm`, adjust for actual node names).
+6. Compare highlight output against Emacs jai-mode, Sublime JaiTools, Zed plugin.
+
+### Success Criteria
+
+1. **Highlight tests pass** — all assertions in `test/highlight/*.jai` green
+2. **≥90% how_to coverage** — at least 72/80 files parse without ERROR
+3. **≤15,000 parser states** — comparable to C++ (11,551), Swift (9,028)
+4. **Generation time ≤60 seconds** — fast enough for iterative development
+5. **Highlight quality parity** — visual output comparable to Emacs jai-mode / Sublime JaiTools
+
+### Key Design Decisions
+
+**Directives**: No separate named rules per directive. All `#word` tokens appear as anonymous strings in whatever structural rule consumes them. Highlights.scm matches them by literal string: `["#import" "#run" "#if" ...] @keyword.directive`.
+
+**Intrinsics**: `type_of(x)`, `size_of(x)` etc. parsed as regular `call_expression`. Highlights.scm uses `#any-of?` predicate on the function name to highlight as `@keyword` instead of `@function.call`.
+
+**Directive structure**: Some directives need structural parsing (static_if has if/else, #insert has block/expr, #asm has scanner body). These get structural rules but DON'T need unique node names for highlighting — the `#if`/`#insert`/`#asm` tokens are matched by literal string.
+
+**Types**: Identified by field position, not by node type. `field('type', ...)` in declaration, parameter, cast_expression, array_type, return_type. No separate `_type` rule.
+
+### Prior Work (reference only)
+
+- **Branch `jim/the-collapse`**: Original 39K-state grammar (passes 2-9). See [session-log.md](./session-log.md).
+- **Branch `jim/ground-up`**: Bottom-up rebuild reaching 7,205 states, 55/80 how_to. Checkpointed at `c1d0510`.
+- **`reference/` directory**: Original grammar files, target-highlights.scm spec, editor plugin references.
+- **[highlight-targets.md](./highlight-targets.md)**: Editor highlight group catalog (Emacs, Neovim, Zed, Helix).
 
 ## Build & Development Commands
 
@@ -148,16 +196,7 @@ All generated files (`src/parser.c`, `src/grammar.json`, `src/node-types.json`) 
 - **Tree-sitter grammar skill**: `~/.claude/skills/tree-sitter-grammar/` — DSL reference, precedence patterns, conflict resolution, external scanner patterns, state explosion mitigation, reference grammar comparison
 - **Emacs ts-mode skill**: `~/.claude/skills/emacs-ts-mode/` — treesit.el API for building editor modes
 
-### Key Optimization Facts
-
-- **`_expression` alternative count is the primary state driver**: 49 alts → 36K states, 27 alts → 14K states. Highly nonlinear.
-- **`token(choice(...))` is essential for consolidation**: Without it, merging alternatives is counterproductive. With it, 49→39 alts cut gen time 25%.
-- **Private sub-rules have zero impact**: Only genuine merging (fewer tokens/named rules) helps.
-- **Expression hierarchy is incompatible with braceless bodies**: Proven dead end (passes 4, 7, 9).
-- **GLR conflicts affect parser size, not generation time**: Removing 8 conflicts changed time by <10 sec.
-- **Measure before adding any conflict**: Each costs ~1-3K states in combinatorial expansion.
-
-See [session-log.md](./session-log.md) for full experiment results and data tables.
+See "Proven Facts" in Key Principles above. Full experiment data in [session-log.md](./session-log.md).
 
 ## Test Corpus Format
 
@@ -187,7 +226,7 @@ Tests in `test/highlight/*.jai` are valid Jai source files with assertion commen
 
 ## Grammar Design Patterns
 
-**Note:** Many of these patterns will change during The Collapse. They document the current (pre-collapse) grammar.
+**Note:** These patterns document the current grammar on `jim/target-editors`. They may change as the strategy evolves.
 
 ### Critical Patterns (affect correctness)
 
@@ -207,29 +246,11 @@ The Jai compiler distribution at `~/jai/jai/` contains the authoritative languag
 - **examples/** — 9 real-world example programs
 - **modules/** — 551 standard library module files with production Jai code
 
-## Pre-Collapse Baseline (Pass 9)
+## Historical Baselines
 
-| Source | Pass | Total | Rate |
-|--------|------|-------|------|
-| Test corpus | 325 | 334 | 97.3% (9 skipped) |
-| Highlight tests | 383 | 383 | 100% |
-| how_to/ | 78 | 80 | 97.5% |
-| examples/ | 72 | 83 | 86.7% |
-| modules/ | 431 | 551 | 78.2% |
+**Original grammar (Pass 9, branch `jim/the-collapse`)**: 39,362 states, 44 conflicts, ~4:47 gen, 78.2% modules. Full data in [session-log.md](./session-log.md).
 
-**Parser stats**: 39,362 states, 44 GLR conflicts, ~4:47 gen time, 65,133/65,535 actions (99.4% full)
-
-**Top failure categories** (many expected to be unblocked by collapse):
-
-| Category | Files | Collapse Impact |
-|----------|-------|-----------------|
-| Anonymous struct/union inline | ~65 | Unblocked by step 8 (add as `_struct_member`) |
-| Parenthesized expr/type ambiguity | ~13 | Unblocked by step 6 (merge `parameterized_type` into `call_expression`) |
-| `#overlay` directive | ~12 | Unblocked by step 7 (catch-all `compiler_directive`) |
-| `#align N` on fields | ~5 | Unblocked by step 7 |
-| Other (backslash ids, `<<`, misc) | ~25 | Mixed |
-
-Full failure breakdown and historical data in [session-log.md](./session-log.md).
+**Ground-up rebuild (branch `jim/ground-up`)**: 7,205 states, 70 conflicts, ~25s gen, 55/80 how_to files.
 
 ## Session Log
 
