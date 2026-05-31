@@ -1,5 +1,7 @@
 # Deep Think: Grammar Restructuring Analysis
 
+> **Historical snapshot (the-collapse era).** This analysis describes the original ~64K-parse-table, 52-conflict grammar as it stood on 2026-02-14 — *not* the concluded grammar. The project later rebuilt editor-first and concluded at 18,448 states / 77 conflicts / 69-of-80 how_to. The "Current State" figures below are point-in-time and retained for the conflict taxonomy and reduction reasoning. See [README.md](./README.md) and [parser-status-report.md](./parser-status-report.md) for the final state.
+
 > Date: 2026-02-14
 > Context: Phase 3, Step 2 of attack strategy
 > Goal: Identify strategies to reduce state count and free up budget for blocked features

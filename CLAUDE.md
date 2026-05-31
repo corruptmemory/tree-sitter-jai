@@ -6,12 +6,18 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 tree-sitter-jai is a [tree-sitter](https://tree-sitter.github.io) grammar for the Jai programming language. It generates an incremental parser used for syntax highlighting, code navigation, and structured editing in editors and tools.
 
+### Project Status
+
+**Concluded.** The grammar reached 86% coverage of the compiler's `how_to/` tutorials (69/80, verified) and produces usable syntax highlighting, but hit a fundamental limit: Jai's braceless control-flow bodies require GLR ambiguity that inflates the parser to 18,448 states (≈1.6× C++, the largest mainstream tree-sitter grammar), and tree-sitter's static conflict resolution defeats the remaining workarounds. The full analysis lives in [README.md](./README.md) and [parser-status-report.md](./parser-status-report.md). The strategy and patterns documented below are retained as the methodology of record — treat them as historical unless development resumes. All development branches were consolidated onto `master` for publication; the `jim/*` branch names referenced throughout are historical-era labels, not published branches.
+
 ### Related Documents
 
+- [README.md](./README.md) — Public-facing overview and conclusion
 - [CLAUDE-OLD.md](./CLAUDE-OLD.md) — Prior version of this file (historical)
 - [highlight-targets.md](./highlight-targets.md) — Editor highlight group research (Emacs, Neovim, Zed, Helix catalogs)
 - [parser-status-report.md](./parser-status-report.md) — Snapshot of parser metrics and cross-grammar comparison
 - [session-log.md](./session-log.md) — Historical record of grammar development passes 2-9
+- [DEEP_THINK.md](./DEEP_THINK.md) — Historical conflict-taxonomy analysis (the-collapse era, 2026-02-14)
 
 ## Key Principles
 
@@ -226,7 +232,7 @@ Tests in `test/highlight/*.jai` are valid Jai source files with assertion commen
 
 ## Grammar Design Patterns
 
-**Note:** These patterns document the current grammar on `jim/target-editors`. They may change as the strategy evolves.
+**Note:** These patterns document the grammar as concluded on `master` (developed on the historical `jim/target-editors` branch).
 
 ### Critical Patterns (affect correctness)
 

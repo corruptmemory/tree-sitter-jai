@@ -5,11 +5,14 @@
 | Date | Branch | Commit | Summary |
 |------|--------|--------|---------|
 | 2026-02-15 | `jim/the-collapse` | `6a14b7d` | Pass 9 — original 39K-state grammar, 78/80 how_to |
-| 2026-02-16 | `jim/target-editors` | (this checkpoint) | Editor-first rebuild — 18K states, 69/80 how_to. **Project conclusion.** |
+| 2026-02-16 | `jim/target-editors` | `390fdb0` | Editor-first rebuild — 18K states, 69/80 how_to. **Project conclusion.** |
+| 2026-05-31 | `master` | `92a9251` | Consolidated to `master` and published to github.com/corruptmemory/tree-sitter-jai. Metrics re-verified against tree-sitter 0.26.5: 18,448 states, 69/80 how_to (86.25%), 9/9 highlight tests (148 assertions). |
+
+> The `jim/*` branches above are historical development-era labels; the published history lives entirely on `master`.
 
 ---
 
-## Current Parser Vitals (jim/target-editors)
+## Current Parser Vitals (master)
 
 | Metric | Value | Budget/Target |
 |--------|-------|---------------|
