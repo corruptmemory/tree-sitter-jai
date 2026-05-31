@@ -53,3 +53,8 @@ zig-out/
 # Generated/temporary files
 log.html
 clone-references.sh
+
+# Generated parser — 48 MB, regenerate with `tree-sitter generate`.
+# Purged from history (older versions exceeded GitHub's 100 MB blob limit).
+# grammar.json / node-types.json stay tracked (small, useful for inspection).
+/src/parser.c
